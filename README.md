@@ -1,24 +1,31 @@
-# Billapp.de
+# Billapp Supabase Test Version
 
-Erste funktionsfähige, serverlose Version zum Erstellen von Rechnungen.
+This application is based on the Base44 export in `billapp-base44-backup.zip` and uses Supabase for authentication, customer records, business profiles, invoices, invoice items, and business logos. It does not import old Base44 data.
 
-## Funktionen
-- Rechnungen erstellen, bearbeiten und löschen
-- Speicherung im Browser (localStorage)
-- automatische Netto-, MwSt.- und Brutto-Berechnung
-- 19 %, 7 % oder 0 % MwSt.
-- automatische Rechnungsnummern
-- mehrere Positionen mit Menge und Einzelpreis
-- Zahlungsziel und Hinweise
-- Druckansicht für PDF-Export
-- responsive Oberfläche
-- Euro (€) und deutsche Formate
+## Run locally
 
-## Start
-`npm test`
-`npm start`
+1. Install Node.js 20.19+ and pnpm 11.25.0.
+2. Run `pnpm install --frozen-lockfile`.
+3. Copy `.env.example` to `.env.local` and set the Supabase project URL and **publishable** key.
+4. Run `pnpm dev` and open the local address printed by Vite.
 
-Danach http://localhost:8080 öffnen.
+The public `.env.production` uses the project's Supabase publishable key. It is intentionally suitable for frontend use; it contains no secret or service-role key. Row-level security remains the access control boundary.
 
-## Nächste Ausbaustufen
-Backend/Datenbank, Benutzerkonto, serverseitige PDF-Erzeugung, E-Mail-Versand, DATEV-Export, Kundenverwaltung und revisionssichere Archivierung.
+## Supabase Auth setup
+
+Email/password authentication is used for registration, login, and password recovery. Add the exact local and test-site callback addresses to Supabase Auth's Redirect URLs before testing email confirmation and password recovery. No provider login is enabled by this test version.
+
+## Build
+
+Run `pnpm build`. The output is written to `dist/`. The Vite app uses hash-based routes so it can also work from a static subpath. The repository's existing GitHub Pages configuration is not changed by this migration branch.
+
+## Data behavior
+
+- Profiles use `profiles.id = auth.uid()`.
+- Customers and invoices are written with the authenticated user's ID and are constrained by the existing RLS policies.
+- Invoice line items are stored in the invoice JSON field for edit and PDF rendering, and mirrored to `invoice_items`.
+- Logo files use the existing `business-logos` storage bucket and each user's own folder.
+- Country defaults set Germany to EUR and Poland to PLN. The user can override currency; USD is available.
+- Tax rate defaults to the business profile and can be changed per invoice.
+
+There is no Base44 SDK or Base44 deployment step in this test version.

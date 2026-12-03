@@ -5,7 +5,7 @@ This application is based on the Base44 export in `billapp-base44-backup.zip` an
 ## Run locally
 
 1. Install Node.js 20.19+ and pnpm 11.25.0.
-2. Run `pnpm install --frozen-lockfile`.
+2. Run `pnpm install --frozen-lockfile --ignore-scripts`.
 3. Copy `.env.example` to `.env.local` and set the Supabase project URL and **publishable** key.
 4. Run `pnpm dev` and open the local address printed by Vite.
 

@@ -7,5 +7,10 @@ const srcPath = fileURLToPath(new URL('./src', import.meta.url));
 export default defineConfig({
   base: './',
   plugins: [react()],
-  resolve: { alias: { '@': srcPath } },
+  resolve: {
+    alias: [
+      { find: 'node:module', replacement: fileURLToPath(new URL('./src/lib/nodeModuleShim.js', import.meta.url)) },
+      { find: '@', replacement: srcPath },
+    ],
+  },
 });

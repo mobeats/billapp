@@ -15,7 +15,7 @@ import { Upload, Loader2, Trash2 } from 'lucide-react';
 import { useLanguage } from '@/lib/LanguageContext';
 
 export default function BusinessProfile() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const tr = t();
   const { toast } = useToast();
   const [profile, setProfile] = useState(null);
@@ -141,8 +141,8 @@ export default function BusinessProfile() {
                 <SelectContent>
                   <SelectItem value="DE">Deutschland</SelectItem>
                   <SelectItem value="PL">Polen</SelectItem>
-                  <SelectItem value="US">United States</SelectItem>
-                  <SelectItem value="OTHER">Other</SelectItem>
+                  <SelectItem value="US">{lang === 'de' ? 'Vereinigte Staaten' : lang === 'pl' ? 'Stany Zjednoczone' : 'United States'}</SelectItem>
+                  <SelectItem value="OTHER">{lang === 'de' ? 'Sonstiges' : lang === 'pl' ? 'Inny' : 'Other'}</SelectItem>
                 </SelectContent>
               </Select>
             </div>

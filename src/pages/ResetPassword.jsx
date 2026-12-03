@@ -5,9 +5,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import { useLanguage } from "@/lib/LanguageContext";
 
 export default function ResetPassword() {
-
+  const { lang } = useLanguage();
+  const labels = {
+    de: { title: 'Neues Passwort', subtitle: 'Gib unten dein neues Passwort ein', password: 'Neues Passwort', confirm: 'Passwort bestätigen', mismatch: 'Die Passwörter stimmen nicht überein.', failed: 'Passwort konnte nicht zurückgesetzt werden.', busy: 'Wird zurückgesetzt…', submit: 'Passwort zurücksetzen' },
+    pl: { title: 'Nowe hasło', subtitle: 'Wpisz poniżej nowe hasło', password: 'Nowe hasło', confirm: 'Potwierdź hasło', mismatch: 'Hasła nie są zgodne.', failed: 'Nie udało się zresetować hasła.', busy: 'Resetowanie…', submit: 'Zresetuj hasło' },
+    en: { title: 'New password', subtitle: 'Enter your new password below', password: 'New password', confirm: 'Confirm password', mismatch: 'Passwords do not match.', failed: 'Failed to reset password.', busy: 'Resetting…', submit: 'Reset password' },
+  }[lang] || { title: 'New password', subtitle: 'Enter your new password below', password: 'New password', confirm: 'Confirm password', mismatch: 'Passwords do not match.', failed: 'Failed to reset password.', busy: 'Resetting…', submit: 'Reset password' };
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -17,7 +23,7 @@ export default function ResetPassword() {
     e.preventDefault();
     setError("");
     if (newPassword !== confirmPassword) {
-      setError("Passwords do not match");
+      setError(labels.mismatch);
       return;
     }
     setLoading(true);
@@ -27,7 +33,7 @@ export default function ResetPassword() {
       await supabase.auth.signOut();
       window.location.href = "/login";
     } catch (err) {
-      setError(err.message || "Failed to reset password");
+      setError(err.message || labels.failed);
     } finally {
       setLoading(false);
     }
@@ -36,8 +42,8 @@ export default function ResetPassword() {
   return (
     <AuthLayout
       icon={Lock}
-      title="New password"
-      subtitle="Enter your new password below"
+      title={labels.title}
+      subtitle={labels.subtitle}
     >
       {error && (
         <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
@@ -46,7 +52,7 @@ export default function ResetPassword() {
       )}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="password">New Password</Label>
+          <Label htmlFor="password">{labels.password}</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
@@ -63,7 +69,7 @@ export default function ResetPassword() {
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="confirm">Confirm Password</Label>
+          <Label htmlFor="confirm">{labels.confirm}</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
@@ -82,10 +88,10 @@ export default function ResetPassword() {
           {loading ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Resetting...
+              {labels.busy}
             </>
           ) : (
-            "Reset password"
+            labels.submit
           )}
         </Button>
       </form>

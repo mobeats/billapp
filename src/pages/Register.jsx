@@ -18,7 +18,7 @@ export default function Register() {
   const [showOtp, setShowOtp] = useState(false);
   const [registered, setRegistered] = useState(false);
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const tr = t().auth;
 
   const handleSubmit = async (e) => {
@@ -58,7 +58,11 @@ export default function Register() {
           </div>
         )}
         <p className="text-sm text-foreground text-center">
-          {registered ? 'Bitte bestätige deine E-Mail über den Link in deinem Postfach. Danach kannst du dich anmelden.' : tr.weSentCode}
+          {registered ? ({
+            de: 'Bitte bestätige deine E-Mail über den Link in deinem Postfach. Danach kannst du dich anmelden.',
+            pl: 'Potwierdź adres e-mail za pomocą linku w skrzynce odbiorczej, a następnie się zaloguj.',
+            en: 'Confirm your email using the link in your inbox, then sign in.',
+          }[lang] || 'Confirm your email using the link in your inbox, then sign in.') : tr.weSentCode}
         </p>
       </AuthLayout>
     );

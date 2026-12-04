@@ -1,5 +1,6 @@
 name: Billapp migration build
 
+# Manual deployment can be triggered by a push to the migration branch.
 on:
   push:
     branches:
@@ -33,7 +34,7 @@ jobs:
       - name: Keep the complete React app available under /app/
         run: |
           mkdir -p dist/app
-          find dist -mindepth 1 -maxdepth 1 ! -name app -exec cp -R {} dist/app/ \;
+          find dist -mindepth 1 -maxdepth 1 ! -name app -exec cp -R {} dist/app/ \\\;
       - name: Publish the standalone homepage at the site root
         run: cp -R homepage-preview/. dist/
       - uses: actions/upload-artifact@v4
@@ -43,7 +44,7 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist/
+          path: dist
 
   deploy:
     # Deployment is gated on successful install, lint, build and preview copy steps above.

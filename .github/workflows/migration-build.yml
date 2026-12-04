@@ -33,7 +33,7 @@ jobs:
       - name: Keep the complete React app available under /app/
         run: |
           mkdir -p dist/app
-          find dist -mindepth 1 -maxdepth 1 ! -name app -exec cp -R {} dist/app/ \\;
+          find dist -mindepth 1 -maxdepth 1 ! -name app -exec cp -R {} dist/app/ \;
       - name: Publish the standalone homepage at the site root
         run: cp -R homepage-preview/. dist/
       - uses: actions/upload-artifact@v4

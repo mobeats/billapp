@@ -30,11 +30,10 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm lint
       - run: pnpm build
-      - name: Keep the React app available under /app/
+      - name: Keep the complete React app available under /app/
         run: |
           mkdir -p dist/app
-          cp dist/index.html dist/app/index.html
-          cp -R dist/assets dist/app/assets
+          find dist -mindepth 1 -maxdepth 1 ! -name app -exec cp -R {} dist/app/ \\;
       - name: Publish the standalone homepage at the site root
         run: cp -R homepage-preview/. dist/
       - uses: actions/upload-artifact@v4

@@ -31,7 +31,7 @@ export default function ResetPassword() {
       const { error: authError } = await supabase.auth.updateUser({ password: newPassword });
       if (authError) throw authError;
       await supabase.auth.signOut();
-      window.location.href = "/login";
+      window.location.href = "/app/#/login";
     } catch (err) {
       setError(err.message || labels.failed);
     } finally {

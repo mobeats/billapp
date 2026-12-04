@@ -30,6 +30,8 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm lint
       - run: pnpm build
+      - name: Add standalone homepage preview
+        run: cp -R homepage-preview dist/homepage-preview
       - uses: actions/upload-artifact@v4
         with:
           name: billapp-supabase-test-build

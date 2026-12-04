@@ -42,6 +42,7 @@ jobs:
           path: dist/
 
   deploy:
+    # Deployment is gated on successful install, lint, build and preview copy steps above.
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

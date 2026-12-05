@@ -13,9 +13,4 @@ export default defineConfig({
       { find: '@', replacement: srcPath },
     ],
   },
-  build: {
-    rollupOptions: {
-      input: fileURLToPath(new URL('./app.html', import.meta.url)),
-    },
-  },
 });

@@ -29,19 +29,16 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm lint
       - run: pnpm build
-      - name: Publish the React app under /app/
+      - name: Assemble homepage and React app
         run: |
-          mkdir -p app-build
-          cp -R dist/. app-build/
           mkdir -p dist/app
-          cp -R app-build/. dist/app/
-      - name: Publish the standalone homepage at the site root
-        run: cp -R homepage-preview/. dist/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: billapp-pages-build
-          path: dist/
-          if-no-files-found: error
+          mv dist/app.html dist/app/index.html
+          cp -R dist/assets dist/app/assets
+          rm -rf dist/assets
+          cp homepage-preview/index.html dist/index.html
+          mkdir -p dist/css dist/js
+          cp homepage-preview/css/landing.css dist/css/landing.css
+          cp homepage-preview/js/landing.js dist/js/landing.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/

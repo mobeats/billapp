@@ -251,3 +251,14 @@ td { font-size: 13px; }
   .primary-button { font-size: 12px; }
   .stat-top { font-size: 12px; }
 }
+
+/* Customers (Kundenverwaltung) */
+.customers-card > .card-heading,
+.customers-form > .card-heading { align-items: flex-start; }
+.customers-form { padding-bottom: 24px; }
+.actions-column { width: 1%; white-space: nowrap; text-align: right; }
+.actions-column .text-button + .text-button { margin-left: 14px; }
+.text-button.danger { color: #c0392b; }
+.danger-button { background: #c0392b !important; box-shadow: 0 4px 10px #c0392b33 !important; }
+.customers-form .settings-grid { padding: 0 23px; }
+.customers-form .settings-actions { padding: 18px 23px 0; }

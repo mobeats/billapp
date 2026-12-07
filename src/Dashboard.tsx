@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import Settings from './Settings'
 import InvoiceManager from './InvoiceManager'
+import Customers from './Customers'
 
 type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue'
 type Invoice = {
@@ -141,7 +142,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
         </header>
 
         <div className="page-content">
-          {active === 'Firmendaten' ? <Settings userId={userId} userEmail={userEmail} supabase={supabase} /> : active === 'Rechnungen' || active === 'Neue Rechnung' ? <InvoiceManager userId={userId} supabase={supabase} startNew={active === 'Neue Rechnung'} onBack={() => setActive('Übersicht')} /> : <>
+          {active === 'Firmendaten' ? <Settings userId={userId} userEmail={userEmail} supabase={supabase} /> : active === 'Kunden' ? <Customers userId={userId} supabase={supabase} /> : active === 'Rechnungen' || active === 'Neue Rechnung' ? <InvoiceManager userId={userId} supabase={supabase} startNew={active === 'Neue Rechnung'} onBack={() => setActive('Übersicht')} /> : <>
           <section className="welcome-row">
             <div>
               <p className="eyebrow">BILLAPP 2.0 · DEIN ARBEITSBEREICH</p>

@@ -61,6 +61,8 @@ function App() {
   return (
     <Dashboard
       userEmail={session.user.email ?? 'Angemeldeter Nutzer'}
+      userId={session.user.id}
+      supabase={client}
       onSignOut={() => { void client.auth.signOut() }}
     />
   )

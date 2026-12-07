@@ -30,3 +30,20 @@
 .profile-details { min-width: 0; }
 .profile-details span { max-width: 125px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 520px) { .auth-card, .setup-card { padding: 27px 22px; } .auth-intro { margin-top: 30px; } }
+
+
+/* Login and registration readability */
+.auth-intro .eyebrow { font-size: 11px; }
+.auth-intro h1, .setup-card h1 { font-size: 30px; }
+.auth-intro p:not(.eyebrow), .setup-card p { font-size: 15px; }
+.auth-tabs button { font-size: 14px; padding: 12px; }
+.auth-form label { font-size: 14px; }
+.auth-form input { height: 48px; font-size: 15px; padding: 0 14px; }
+.auth-submit { height: 48px; font-size: 15px; }
+.auth-alert { font-size: 13px; }
+.auth-legal { font-size: 11px; }
+.auth-footer { font-size: 12px; }
+.auth-loading { font-size: 15px; }
+.setup-card code { font-size: 13px; }
+.setup-card .setup-note { font-size: 13px; }
+.signout-button { font-size: 12px; }

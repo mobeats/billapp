@@ -174,3 +174,40 @@ td { padding: 15px 16px; border-top: 1px solid #f0f1f5; color: #555c6e; font-siz
   .invoice-paper-notes { margin-top:35px; white-space:pre-wrap; }
   .invoice-paper footer { position:fixed; bottom:0; border-top:1px solid #ddd; width:100%; padding-top:10px; font-size:8pt; }
 }
+
+
+/* Readability improvements for invoice creation and printed invoices */
+.invoice-manager .card-heading h2 { font-size:18px; }
+.invoice-manager .card-heading p { font-size:13px; }
+.invoice-manager .settings-section h3,
+.invoice-manager .invoice-section-heading h3 { font-size:16px; }
+.invoice-manager .settings-grid label,
+.invoice-manager .invoice-line label,
+.invoice-manager .invoice-notes { font-size:13px; }
+.invoice-manager .settings-grid input,
+.invoice-manager .settings-grid textarea,
+.invoice-manager .settings-grid select,
+.invoice-manager .invoice-line input,
+.invoice-manager .invoice-notes textarea { font-size:14px; padding:12px; }
+.invoice-manager .invoice-line strong { font-size:14px; }
+.invoice-manager .invoice-totals div { font-size:14px; }
+.invoice-manager .invoice-totals .grand-total { font-size:16px; }
+.invoice-manager .settings-hint { font-size:13px; line-height:1.5; }
+.invoice-manager .secondary-button,
+.invoice-manager .text-button { font-size:13px; }
+.invoice-manager .primary-button { font-size:13px; padding:12px 17px; }
+.invoice-manager .table-wrap th { font-size:11px; }
+.invoice-manager .table-wrap td { font-size:13px; }
+@media print {
+  .invoice-paper { font-size:12pt !important; line-height:1.5 !important; }
+  .invoice-paper header h1 { font-size:22pt !important; }
+  .invoice-paper header p { font-size:11pt !important; }
+  .invoice-paper header > strong { font-size:24pt !important; }
+  .invoice-paper-address { font-size:12pt !important; line-height:1.7 !important; }
+  .invoice-paper h2 { font-size:18pt !important; }
+  .invoice-paper th, .invoice-paper td { font-size:11.5pt !important; padding:12px 7px !important; }
+  .invoice-paper-totals { font-size:12pt !important; }
+  .invoice-paper-totals h3 { font-size:17pt !important; }
+  .invoice-paper-notes { font-size:12pt !important; line-height:1.6 !important; }
+  .invoice-paper footer { font-size:10pt !important; }
+}

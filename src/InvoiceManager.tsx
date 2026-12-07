@@ -45,7 +45,7 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
 
   useEffect(() => { void loadData() }, [userId, supabase])
 
-  const taxRate = profile?.tax_mode === 'standard' ? Number(profile.tax_rate) : 0
+  const taxRate = Number(profile?.tax_rate ?? 19)
   const subtotal = useMemo(() => round(lines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity)) * Math.max(0, Number(line.unit_price)), 0)), [lines])
   const taxAmount = round(subtotal * taxRate / 100)
   const total = round(subtotal + taxAmount)
@@ -139,8 +139,6 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
           <div><span>Umsatzsteuer {taxRate}%</span><strong>{money(taxAmount, currency)}</strong></div>
           <div className="grand-total"><span>Gesamtbetrag</span><strong>{money(total, currency)}</strong></div>
         </div>
-        {profile?.tax_mode === 'small_business' && <p className="settings-hint">Kleinunternehmer-Einstellung aktiv: Es wird keine Umsatzsteuer berechnet. Den erforderlichen Rechnungshinweis bitte im Feld „Zusätzliche Hinweise“ ergänzen.</p>}
-        {profile?.tax_mode === 'tax_exempt' && <p className="settings-hint">Steuerbefreiung ausgewählt: Bitte den zutreffenden Befreiungshinweis ergänzen.</p>}
         <label className="invoice-notes">Zusätzliche Hinweise / Zahlungsbedingungen<textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)} placeholder={profile?.payment_terms ? `Zahlbar innerhalb von ${profile.payment_terms}.` : 'Zahlungsbedingungen oder weitere Hinweise'} /></label>
       </section>
       <div className="settings-actions"><button type="button" className="secondary-button" onClick={() => setMode('list')}>Abbrechen</button><button className="primary-button" type="submit" disabled={saving || !profile}>{saving ? 'Speichert …' : 'Rechnung als Entwurf speichern'}</button></div>

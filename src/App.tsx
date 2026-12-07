@@ -14,15 +14,16 @@ function App() {
       return
     }
 
+    const client = supabase
     let active = true
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
       if (active) {
         setSession(nextSession)
         setCheckingSession(false)
       }
     })
 
-    supabase.auth.getSession().then(({ data, error }) => {
+    client.auth.getSession().then(({ data, error }) => {
       if (!active) return
       if (error) console.error('Session konnte nicht geladen werden:', error.message)
       setSession(data.session)
@@ -56,10 +57,11 @@ function App() {
 
   if (!session) return <AuthScreen supabase={supabase} />
 
+  const client = supabase
   return (
     <Dashboard
       userEmail={session.user.email ?? 'Angemeldeter Nutzer'}
-      onSignOut={() => { void supabase.auth.signOut() }}
+      onSignOut={() => { void client.auth.signOut() }}
     />
   )
 }

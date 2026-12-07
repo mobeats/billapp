@@ -211,3 +211,43 @@ td { padding: 15px 16px; border-top: 1px solid #f0f1f5; color: #555c6e; font-siz
   .invoice-paper-notes { font-size:12pt !important; line-height:1.6 !important; }
   .invoice-paper footer { font-size:10pt !important; }
 }
+
+
+/* Global typography: improve readability across the whole app */
+body { font-size: 15px; }
+.workspace-label { font-size: 12px; }
+.nav-item { font-size: 15px; }
+.profile strong { font-size: 14px; }
+.profile div:nth-child(2) span { font-size: 12px; }
+.breadcrumb { font-size: 14px; }
+.demo-pill { font-size: 11px; }
+.eyebrow { font-size: 11px; }
+.subheading { font-size: 14px; }
+.primary-button { font-size: 13px; }
+.stat-top { font-size: 13px; }
+.stat-foot { font-size: 12px; }
+.card-heading h2 { font-size: 17px; }
+.card-heading p { font-size: 12px; }
+.text-button { font-size: 13px; }
+.search-box input { font-size: 13px; }
+.filter-button { font-size: 13px; }
+th { font-size: 11px; }
+td { font-size: 13px; }
+.status { font-size: 11px; }
+.table-footer { font-size: 11px; }
+.page-footer { font-size: 11px; }
+.settings-section h3 { font-size: 16px; }
+.settings-hint { font-size: 13px; }
+.settings-grid label, .tax-rate-field { font-size: 13px; }
+.settings-grid input, .settings-grid textarea, .settings-grid select, .tax-rate-field select { font-size: 14px; }
+.settings-message { font-size: 13px; }
+.secondary-button { font-size: 13px; }
+.invoice-success { font-size: 15px; }
+.invoice-success span { font-size: 13px; }
+.table-wrap th { font-size: 11px; }
+.table-wrap td { font-size: 13px; }
+@media (max-width:680px) {
+  .nav-item { font-size: 0; }
+  .primary-button { font-size: 12px; }
+  .stat-top { font-size: 12px; }
+}

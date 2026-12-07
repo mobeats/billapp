@@ -262,3 +262,52 @@ td { font-size: 13px; }
 .danger-button { background: #c0392b !important; box-shadow: 0 4px 10px #c0392b33 !important; }
 .customers-form .settings-grid { padding: 0 23px; }
 .customers-form .settings-actions { padding: 18px 23px 0; }
+
+/* Rechnungsmodul vollständig: Formular, Ansicht, Status, PDF (nur Druck/Print-Overrides) */
+.invoice-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 26px; align-items: start; }
+.invoice-col { min-width: 0; }
+.invoice-col-side .settings-section { margin-bottom: 0; }
+.invoice-form .invoice-layout .settings-section + .settings-section { margin-top: 22px; }
+.view-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.view-toolbar .view-actions { display: flex; align-items: center; gap: 16px; }
+.view-toolbar .text-button + .text-button { margin-left: 0; }
+.status-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; margin: 0 0 16px; border: 1px solid #e6e8ef; border-radius: 9px; background: #fafbfd; color: #4a5165; font-size: 13px; }
+.status-actions .secondary-button, .status-actions .primary-button { font-size: 12px; padding: 8px 14px; }
+.status-actions span { font-weight: 700; margin-right: 4px; }
+.invoice-paper { max-width: 860px; margin: 0 auto; padding: 34px 38px; background: #fff; border: 1px solid #e6e8ef; border-radius: 12px; color: #262c3c; font-size: 13px; }
+.invoice-paper-header { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 20px; border-bottom: 2px solid #e9ebef; }
+.invoice-paper-seller h1 { margin: 0 0 6px; font: 800 20px Manrope, sans-serif; color: #2b2f40; }
+.invoice-paper-seller p { margin: 2px 0; color: #5b6276; font-size: 12px; }
+.invoice-paper-title { text-align: right; font-size: 12px; color: #4a5165; min-width: 210px; }
+.invoice-paper-title strong { display: block; font: 900 18px Manrope, sans-serif; color: #514bc0; letter-spacing: 1px; }
+.invoice-paper-title span { display: block; margin: 3px 0; }
+.invoice-paper-title .status { margin-top: 8px; display: inline-block; }
+.invoice-paper-recipient { margin: 26px 0 8px; }
+.invoice-paper-recipient h2, .invoice-paper > h2 { margin: 0 0 8px; font: 800 13px Manrope, sans-serif; color: #5b6276; text-transform: uppercase; letter-spacing: .6px; }
+.invoice-paper-recipient p { margin: 2px 0; }
+.invoice-paper-table { width: 100%; border-collapse: collapse; margin: 14px 0 18px; }
+.invoice-paper-table th, .invoice-paper-table td { padding: 10px 12px; border-bottom: 1px solid #eceef3; text-align: left; font-size: 13px; vertical-align: top; }
+.invoice-paper-table th { background: #f7f8fb; color: #5b6276; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+.invoice-paper-table .num { text-align: right; white-space: nowrap; }
+.invoice-paper-totals { width: 280px; margin-left: auto; display: flex; flex-direction: column; gap: 7px; }
+.invoice-paper-totals div { display: flex; justify-content: space-between; gap: 16px; color: #5b6276; }
+.invoice-paper-totals .grand { padding-top: 10px; border-top: 2px solid #333; margin-top: 3px; color: #262c3c; font-weight: 800; font-size: 15px; }
+.invoice-paper-notes { margin-top: 26px; padding-top: 16px; border-top: 1px solid #eceef3; color: #4a5165; white-space: pre-wrap; font-size: 12px; }
+.invoice-paper footer { margin-top: 34px; padding-top: 12px; border-top: 1px solid #eceef3; color: #7a8194; font-size: 11px; }
+.invoice-paper footer p { margin: 2px 0; }
+@media (max-width: 900px) { .invoice-layout { grid-template-columns: 1fr; } }
+@media (max-width: 680px) {
+  .invoice-paper { padding: 22px 18px; }
+  .invoice-paper-header { flex-direction: column; }
+  .invoice-paper-title { text-align: left; min-width: 0; }
+  .invoice-paper-totals { width: 100%; }
+  .view-toolbar { flex-direction: column; align-items: stretch; }
+  .view-toolbar .view-actions { justify-content: flex-start; }
+}
+@media print {
+  .view-toolbar, .status-actions, .modal-backdrop, .invoice-actions-cell, .view-actions { display: none !important; }
+  body { background: #fff !important; }
+  .invoice-manager { padding: 0; border: 0; background: #fff; }
+  .invoice-paper { display: block !important; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; font-size: 10pt; }
+  .invoice-paper-table th, .invoice-paper-table td { font-size: 9pt; padding: 6px 8px; }
+}

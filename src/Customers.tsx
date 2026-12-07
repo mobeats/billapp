@@ -123,13 +123,19 @@ function Customers({ userId, supabase }: Props) {
   }
 
   async function remove(customer: Customer) {
-    const { error: deleteError } = await supabase
+    const { data: deleted, error: deleteError } = await supabase
       .from('customers')
       .delete()
       .eq('id', customer.id)
       .eq('user_id', userId)
+      .select('id')
     if (deleteError) {
       setError(deleteError.message)
+      setDeletingId(null)
+      return
+    }
+    if (!deleted || deleted.length === 0) {
+      setError('Der Kunde wurde nicht gefunden oder konnte nicht gelöscht werden.')
       setDeletingId(null)
       return
     }

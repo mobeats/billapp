@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-type TaxMode = 'standard' | 'small_business' | 'tax_exempt'
 type Profile = {
   id: string
   company_name: string
@@ -13,14 +12,13 @@ type Profile = {
   vat_id: string
   iban: string
   tax_rate: number
-  tax_mode: TaxMode
   currency: string
   payment_terms: string
 }
 
 const emptyProfile = (id: string, email: string): Profile => ({
   id, company_name: '', name: '', seller_address: '', email, phone: '',
-  tax_number: '', vat_id: '', iban: '', tax_rate: 19, tax_mode: 'standard',
+  tax_number: '', vat_id: '', iban: '', tax_rate: 19,
   currency: 'EUR', payment_terms: '14 Tage',
 })
 
@@ -38,7 +36,7 @@ function Settings({ userId, userEmail, supabase }: Props) {
     async function load() {
       const { data, error: loadError } = await supabase
         .from('profiles')
-        .select('id, company_name, name, seller_address, email, phone, tax_number, vat_id, iban, tax_rate, tax_mode, currency, payment_terms')
+        .select('id, company_name, name, seller_address, email, phone, tax_number, vat_id, iban, tax_rate, currency, payment_terms')
         .eq('id', userId)
         .maybeSingle()
       if (!alive) return
@@ -58,16 +56,16 @@ function Settings({ userId, userEmail, supabase }: Props) {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSaving(true); setError(''); setSuccess('')
-    const taxRate = profile.tax_mode === 'standard' ? Number(profile.tax_rate) : 0
     const payload = {
       ...profile,
-      tax_rate: taxRate,
+      tax_rate: Number(profile.tax_rate),
+      tax_mode: 'standard',
       email: userEmail,
       updated_at: new Date().toISOString(),
     }
     const { error: saveError } = await supabase.from('profiles').upsert(payload, { onConflict: 'id' })
     if (saveError) setError(saveError.message)
-    else setSuccess('Deine Firmendaten und Steuereinstellungen wurden gespeichert.')
+    else setSuccess('Deine Firmendaten und Einstellungen wurden gespeichert.')
     setSaving(false)
   }
 
@@ -76,7 +74,7 @@ function Settings({ userId, userEmail, supabase }: Props) {
   return (
     <form className="settings-card content-card" onSubmit={save}>
       <div className="card-heading">
-        <div><h2>Firmendaten & Steuern</h2><p>Diese Angaben werden später automatisch auf neuen Rechnungen verwendet.</p></div>
+        <div><h2>Firmendaten</h2><p>Diese Angaben werden später automatisch auf neuen Rechnungen verwendet.</p></div>
       </div>
       {error && <p className="settings-message error">{error}</p>}
       {success && <p className="settings-message success">{success}</p>}
@@ -94,29 +92,12 @@ function Settings({ userId, userEmail, supabase }: Props) {
         </div>
       </section>
       <section className="settings-section">
-        <h3>Steuerliche Situation</h3>
-        <p className="settings-hint">Bitte wähle selbst aus, welche Besteuerungsart für dein Unternehmen gilt.</p>
-        <div className="tax-options">
-          <label className={profile.tax_mode === 'standard' ? 'tax-option selected' : 'tax-option'}>
-            <input type="radio" name="tax_mode" checked={profile.tax_mode === 'standard'} onChange={() => change('tax_mode', 'standard')} />
-            <span><strong>Regelbesteuerung</strong><small>Umsatzsteuer ausweisen, z. B. 19 % oder 7 %</small></span>
-          </label>
-          <label className={profile.tax_mode === 'small_business' ? 'tax-option selected' : 'tax-option'}>
-            <input type="radio" name="tax_mode" checked={profile.tax_mode === 'small_business'} onChange={() => change('tax_mode', 'small_business')} />
-            <span><strong>Kleinunternehmer (§ 19 UStG)</strong><small>Keine Umsatzsteuer auf Rechnungen ausweisen</small></span>
-          </label>
-          <label className={profile.tax_mode === 'tax_exempt' ? 'tax-option selected' : 'tax-option'}>
-            <input type="radio" name="tax_mode" checked={profile.tax_mode === 'tax_exempt'} onChange={() => change('tax_mode', 'tax_exempt')} />
-            <span><strong>Steuerbefreite Umsätze</strong><small>Mit passendem Hinweis auf die Steuerbefreiung</small></span>
-          </label>
-        </div>
-        {profile.tax_mode === 'standard' && (
-          <label className="tax-rate-field">Standard-Steuersatz
-            <select value={profile.tax_rate} onChange={e => change('tax_rate', Number(e.target.value))}>
-              <option value={19}>19 %</option><option value={7}>7 %</option><option value={0}>0 % (Sonderfall)</option>
-            </select>
-          </label>
-        )}
+        <h3>Steuersatz</h3>
+        <label className="tax-rate-field">Standard-Steuersatz
+          <select value={profile.tax_rate} onChange={e => change('tax_rate', Number(e.target.value))}>
+            <option value={19}>19 %</option><option value={7}>7 %</option><option value={0}>0 %</option>
+          </select>
+        </label>
       </section>
       <section className="settings-section">
         <h3>Rechnungsvorgaben</h3>

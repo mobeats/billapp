@@ -19,6 +19,7 @@ const navigation = [
   { label: 'Rechnungen', icon: '▤' },
   { label: 'Kunden', icon: '♙' },
   { label: 'Produkte', icon: '◇' },
+  { label: 'Firmendaten', icon: '⚙' },
 ]
 
 type DashboardProps = {
@@ -122,10 +123,6 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className={`nav-item ${active === 'Einstellungen' ? 'active' : ''}`} onClick={() => setActive('Einstellungen')}>
-            <span className="nav-icon">⚙</span>
-            Einstellungen
-          </button>
           <div className="profile">
             <div className="avatar">{userEmail.slice(0, 1).toUpperCase()}</div>
             <div className="profile-details"><strong>Mein Konto</strong><span>{userEmail}</span></div>
@@ -144,7 +141,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
         </header>
 
         <div className="page-content">
-          {active === 'Einstellungen' ? <Settings userId={userId} userEmail={userEmail} supabase={supabase} /> : active === 'Rechnungen' || active === 'Neue Rechnung' ? <InvoiceManager userId={userId} supabase={supabase} startNew={active === 'Neue Rechnung'} onBack={() => setActive('Übersicht')} /> : <>
+          {active === 'Firmendaten' ? <Settings userId={userId} userEmail={userEmail} supabase={supabase} /> : active === 'Rechnungen' || active === 'Neue Rechnung' ? <InvoiceManager userId={userId} supabase={supabase} startNew={active === 'Neue Rechnung'} onBack={() => setActive('Übersicht')} /> : <>
           <section className="welcome-row">
             <div>
               <p className="eyebrow">BILLAPP 2.0 · DEIN ARBEITSBEREICH</p>

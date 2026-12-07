@@ -128,3 +128,49 @@ td { padding: 15px 16px; border-top: 1px solid #f0f1f5; color: #555c6e; font-siz
 .settings-message.error { color: #b94a48; background: #fff0f0; }
 .settings-message.success { color: #25835f; background: #eaf8f1; }
 @media (max-width: 680px) { .settings-grid { grid-template-columns: 1fr; } .settings-grid label.wide { grid-column: auto; } .settings-section { padding: 17px 14px; } .settings-actions { padding: 0 14px; } }
+
+
+/* Invoice creation and printable invoice */
+.invoice-manager { padding-bottom: 20px; }
+.invoice-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.invoice-section-heading h3 { margin:0; font:700 14px Manrope,sans-serif; }
+.secondary-button { border:1px solid #e3e5ed; border-radius:7px; padding:9px 12px; color:#555c70; background:#fff; font-size:11px; font-weight:600; }
+.secondary-button:hover { background:#f8f8fc; }
+.invoice-line { display:grid; grid-template-columns:minmax(180px,1fr) 100px 140px 115px 28px; gap:10px; align-items:end; padding:12px 0; border-top:1px solid #f0f1f5; }
+.invoice-line label, .invoice-notes { display:flex; flex-direction:column; gap:6px; color:#687083; font-size:11px; font-weight:600; }
+.invoice-line input, .invoice-notes textarea { width:100%; border:1px solid #e6e8ef; border-radius:7px; padding:10px; color:#34394a; font-size:12px; font-weight:400; }
+.invoice-line strong { padding:10px 0; text-align:right; font-size:12px; white-space:nowrap; }
+.remove-line { border:0; background:transparent; color:#c66; font-size:22px; line-height:1; padding:8px 0; }
+.remove-line:disabled { opacity:.25; cursor:default; }
+.invoice-totals { max-width:360px; margin-left:auto; }
+.invoice-totals div { display:flex; justify-content:space-between; padding:8px 0; color:#737b8e; font-size:12px; }
+.invoice-totals strong { color:#34394a; }
+.invoice-totals .grand-total { margin-top:5px; padding-top:13px; border-top:1px solid var(--line); color:#34394a; font-size:14px; font-weight:700; }
+.invoice-totals .grand-total strong { font:800 19px Manrope,sans-serif; }
+.invoice-notes { margin-top:18px; }
+.invoice-notes textarea { resize:vertical; }
+.invoice-success { display:flex; flex-direction:column; gap:5px; padding:16px; border:1px solid #d6eee3; border-radius:9px; background:#f0faf5; color:#287c5b; font-size:13px; }
+.invoice-success span { font-size:11px; }
+.invoice-actions { display:flex; justify-content:flex-end; gap:10px; margin:15px 0; }
+.invoice-paper { display:none; }
+@media (max-width:850px) { .invoice-line { grid-template-columns:minmax(150px,1fr) 80px 110px 100px 24px; gap:7px; } }
+@media (max-width:680px) { .invoice-line { grid-template-columns:1fr 1fr; align-items:end; } .invoice-line label:first-child { grid-column:1/-1; } .invoice-line strong { text-align:left; } .invoice-section-heading { align-items:flex-start; flex-direction:column; } .invoice-actions { flex-direction:column; } }
+@media print {
+  @page { size:A4; margin:18mm; }
+  body { background:#fff !important; }
+  body * { visibility:hidden !important; }
+  .invoice-paper, .invoice-paper * { visibility:visible !important; }
+  .invoice-paper { display:block !important; position:absolute; inset:0; width:100%; color:#202536; font:11pt Arial,sans-serif; }
+  .invoice-paper header { display:flex; justify-content:space-between; border-bottom:2px solid #333; padding-bottom:18px; }
+  .invoice-paper header h1 { font-size:20pt; margin:0 0 8px; }
+  .invoice-paper header p { margin:3px 0; font-size:9pt; }
+  .invoice-paper header > strong { font-size:22pt; }
+  .invoice-paper-address { display:flex; justify-content:space-between; margin:35px 0; line-height:1.6; }
+  .invoice-paper h2 { font-size:16pt; margin:25px 0 15px; }
+  .invoice-paper table { width:100%; border-collapse:collapse; white-space:normal; }
+  .invoice-paper th, .invoice-paper td { border-bottom:1px solid #ddd; padding:10px 6px; text-align:left; font-size:10pt; }
+  .invoice-paper-totals { width:260px; margin:20px 0 0 auto; text-align:right; }
+  .invoice-paper-totals h3 { border-top:2px solid #333; padding-top:10px; font-size:15pt; }
+  .invoice-paper-notes { margin-top:35px; white-space:pre-wrap; }
+  .invoice-paper footer { position:fixed; bottom:0; border-top:1px solid #ddd; width:100%; padding-top:10px; font-size:8pt; }
+}

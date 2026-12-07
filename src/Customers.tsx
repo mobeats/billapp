@@ -21,6 +21,7 @@ function Customers({ userId, supabase }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState<FormState>(emptyForm)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -49,6 +50,7 @@ function Customers({ userId, supabase }: Props) {
   }
 
   function startCreate() {
+    setFormOpen(true)
     setEditingId(null)
     setForm(emptyForm)
     setError('')
@@ -56,6 +58,7 @@ function Customers({ userId, supabase }: Props) {
   }
 
   function startEdit(customer: Customer) {
+    setFormOpen(true)
     setEditingId(customer.id)
     setForm({
       name: customer.name,
@@ -63,6 +66,14 @@ function Customers({ userId, supabase }: Props) {
       email: customer.email ?? '',
       phone: customer.phone ?? '',
     })
+    setError('')
+    setSuccess('')
+  }
+
+  function cancel() {
+    setFormOpen(false)
+    setEditingId(null)
+    setForm(emptyForm)
     setError('')
     setSuccess('')
   }
@@ -117,6 +128,7 @@ function Customers({ userId, supabase }: Props) {
       ? current.map(item => (item.id === data.id ? (data as Customer) : item))
       : [(data as Customer), ...current])
     setSuccess(editingId ? 'Kunde wurde aktualisiert.' : 'Kunde wurde gespeichert.')
+    setFormOpen(false)
     setEditingId(null)
     setForm(emptyForm)
     setSaving(false)
@@ -159,7 +171,7 @@ function Customers({ userId, supabase }: Props) {
       {error && <p className="settings-message error" role="alert">{error}</p>}
       {success && <p className="settings-message success" role="status">{success}</p>}
 
-      {!loading && customers.length === 0 && !editingId && (
+      {!loading && !formOpen && customers.length === 0 && (
         <div className="table-wrap">
           <table>
             <thead><tr><th>NAME</th><th>ADRESSE</th><th>E-MAIL</th><th>TELEFON</th><th /></tr></thead>
@@ -172,11 +184,11 @@ function Customers({ userId, supabase }: Props) {
 
       {loading && <div className="table-wrap"><table><tbody><tr><td className="empty-state" colSpan={5}>Kunden werden geladen …</td></tr></tbody></table></div>}
 
-      {!loading && editingId && (
+      {!loading && formOpen && (
         <form className="customers-form content-card" onSubmit={save}>
           <div className="card-heading">
             <div><h2>{editingId ? 'Kunde bearbeiten' : 'Neuer Kunde'}</h2><p>Die Pflichtangaben sind der Name.</p></div>
-            <button type="button" className="text-button" onClick={startCreate}>Abbrechen</button>
+            <button type="button" className="text-button" onClick={cancel}>Abbrechen</button>
           </div>
           <div className="settings-grid">
             <label>Name *<input required autoFocus value={form.name} onChange={e => change('name', e.target.value)} placeholder="Vor- und Nachname" /></label>
@@ -185,7 +197,7 @@ function Customers({ userId, supabase }: Props) {
             <label>Telefon<input value={form.phone} onChange={e => change('phone', e.target.value)} placeholder="+49 …" /></label>
           </div>
           <div className="settings-actions">
-            <button type="button" className="secondary-button" onClick={startCreate}>Abbrechen</button>
+            <button type="button" className="secondary-button" onClick={cancel}>Abbrechen</button>
             <button type="submit" className="primary-button" disabled={saving}>{saving ? 'Speichert …' : editingId ? 'Änderungen speichern' : 'Kunde speichern'}</button>
           </div>
         </form>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import Settings from './Settings'
 
 type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue'
 type Invoice = {
@@ -142,6 +143,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
         </header>
 
         <div className="page-content">
+          {active === 'Einstellungen' ? <Settings userId={userId} userEmail={userEmail} supabase={supabase} /> : <>
           <section className="welcome-row">
             <div>
               <p className="eyebrow">BILLAPP 2.0 · DEIN ARBEITSBEREICH</p>
@@ -216,6 +218,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
             <div className="table-footer"><span>{loading ? 'Lade Daten …' : `${filteredInvoices.length} von ${invoices.length} zuletzt geladenen Rechnungen`}</span></div>
           </section>
           <footer className="page-footer"><span>Billapp 2.0</span><span>Einfach. Übersichtlich. Abgerechnet.</span></footer>
+          </>}
         </div>
       </main>
     </div>

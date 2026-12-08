@@ -125,7 +125,6 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
         </nav>
         <div className="sidebar-bottom">
           <div className="profile">
-            <div className="avatar">{userEmail.slice(0, 1).toUpperCase()}</div>
             <div className="profile-details"><strong>Mein Konto</strong><span>{userEmail}</span></div>
             <button className="signout-button" onClick={onSignOut}>Abmelden</button>
           </div>

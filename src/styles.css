@@ -352,11 +352,14 @@ td { font-size: 13px; }
 /* Seitenüberschriften: einheitlich wie 'Willkommen' (h1) */
 .card-heading h2.page-title { font: 800 27px Manrope, sans-serif; letter-spacing: -.8px; margin: 0 0 6px; }
 
-/* Mein Konto löschen / Bestätigungsdialog */
+/* Mein Konto löschen / Bestätigungsdialog — Gefahrenbereich & Modal (nur Design) */
 .delete-account-section {
-  margin-top: 18px;
-  border-top: 1px solid var(--line);
-  padding: 18px 23px 23px;
+  margin-top: 22px;
+  padding: 20px 23px 24px;
+  border: 1px solid #f0d6d2;
+  border-left: 4px solid #e0a49e;
+  border-radius: 10px;
+  background: #fcf8f7;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -369,18 +372,32 @@ td { font-size: 13px; }
   flex-wrap: wrap;
 }
 .delete-account-head h3 {
-  margin: 0 0 5px;
+  margin: 0 0 4px;
   font: 700 14px Manrope, sans-serif;
-  color: #202536;
+  color: #8d2f28;
 }
 .delete-account-head p {
   margin: 0;
   max-width: 620px;
-  color: var(--muted);
+  color: #6b5654;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
-.delete-account-open { flex: 0 0 auto; }
+.delete-account-open {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 8px;
+  background: #c0392b;
+  color: #fff;
+  padding: 10px 16px;
+  font: 700 13px Manrope, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px #c0392b33;
+  transition: background 0.15s ease;
+}
+.delete-account-open:hover { background: #a93226; }
+.delete-account-open:active { background: #96291d; }
 
 .modal-backdrop {
   position: fixed;
@@ -396,14 +413,14 @@ td { font-size: 13px; }
   background: #fff;
   border-radius: 14px;
   box-shadow: 0 24px 60px #1b1e2b33;
-  padding: 22px;
+  padding: 24px;
   width: 100%;
   max-width: 460px;
   max-height: calc(100vh - 36px);
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .modal h3 {
   margin: 0;
@@ -413,13 +430,14 @@ td { font-size: 13px; }
 }
 .modal-warning {
   margin: 0;
-  padding: 11px 13px;
-  border-radius: 8px;
+  padding: 12px 14px;
+  border-radius: 9px;
   background: #fdf1f0;
   border: 1px solid #f0d6d2;
+  border-left: 4px solid #c0392b;
   color: #8d2f28;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .modal-hint {
   margin: 0;
@@ -453,6 +471,7 @@ td { font-size: 13px; }
   color: #202536;
   background: #fff;
   width: 100%;
+  box-sizing: border-box;
 }
 .delete-password-field input:focus,
 .delete-confirm-field input:focus {
@@ -484,8 +503,10 @@ td { font-size: 13px; }
 }
 
 @media (max-width: 640px) {
-  .delete-account-section { padding: 16px; }
+  .delete-account-section { padding: 16px; margin-top: 18px; }
   .delete-account-head { flex-direction: column; }
   .delete-account-open { width: 100%; }
-  .modal { padding: 18px; }
+  .modal { padding: 18px; max-height: calc(100vh - 24px); }
+  .modal-actions { flex-direction: column-reverse; }
+  .modal-actions button { width: 100%; }
 }

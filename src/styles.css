@@ -177,7 +177,6 @@ td { padding: 15px 16px; border-top: 1px solid #f0f1f5; color: #555c6e; font-siz
 .invoice-success { display:flex; flex-direction:column; gap:5px; padding:16px; border:1px solid #d6eee3; border-radius:9px; background:#f0faf5; color:#287c5b; font-size:13px; }
 .invoice-success span { font-size:11px; }
 .invoice-actions { display:flex; justify-content:flex-end; gap:10px; margin:15px 0; }
-.invoice-paper { display:none; }
 @media (max-width:850px) { .invoice-line { grid-template-columns:minmax(150px,1fr) 80px 110px 100px 24px; gap:7px; } }
 @media (max-width:680px) { .invoice-line { grid-template-columns:1fr 1fr; align-items:end; } .invoice-line label:first-child { grid-column:1/-1; } .invoice-line strong { text-align:left; } .invoice-section-heading { align-items:flex-start; flex-direction:column; } .invoice-actions { flex-direction:column; } }
 @media print {

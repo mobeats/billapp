@@ -94,7 +94,7 @@ export default function DeleteAccountSection({ supabase, onDeleted }: Props) {
             </p>
 
             <label className="delete-password-field">
-              Aktuelles Passwort
+              <span>Aktuelles Passwort</span>
               <input
                 ref={passwordRef}
                 type="password"
@@ -107,7 +107,7 @@ export default function DeleteAccountSection({ supabase, onDeleted }: Props) {
             </label>
 
             <label className="delete-confirm-field">
-              Zur Bestätigung bitte <strong>LÖSCHEN</strong> eingeben
+              <span>Zur Bestätigung bitte <strong>LÖSCHEN</strong> eingeben</span>
               <input
                 type="text"
                 value={confirmation}

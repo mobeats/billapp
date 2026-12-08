@@ -351,3 +351,141 @@ td { font-size: 13px; }
 
 /* Seitenüberschriften: einheitlich wie 'Willkommen' (h1) */
 .card-heading h2.page-title { font: 800 27px Manrope, sans-serif; letter-spacing: -.8px; margin: 0 0 6px; }
+
+/* Mein Konto löschen / Bestätigungsdialog */
+.delete-account-section {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding: 18px 23px 23px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.delete-account-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.delete-account-head h3 {
+  margin: 0 0 5px;
+  font: 700 14px Manrope, sans-serif;
+  color: #202536;
+}
+.delete-account-head p {
+  margin: 0;
+  max-width: 620px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.delete-account-open { flex: 0 0 auto; }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #1b1e2b55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 1000;
+}
+.modal {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px #1b1e2b33;
+  padding: 22px;
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.modal h3 {
+  margin: 0;
+  font: 800 17px Manrope, sans-serif;
+  letter-spacing: -.4px;
+  color: #202536;
+}
+.modal-warning {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 8px;
+  background: #fdf1f0;
+  border: 1px solid #f0d6d2;
+  color: #8d2f28;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.modal-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.modal-hint code {
+  background: #f4f5f9;
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 11px;
+  color: #202536;
+}
+.delete-password-field,
+.delete-confirm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #202536;
+}
+.delete-password-field input,
+.delete-confirm-field input {
+  border: 1px solid #dfe2ea;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #202536;
+  background: #fff;
+  width: 100%;
+}
+.delete-password-field input:focus,
+.delete-confirm-field input:focus {
+  outline: 2px solid #635bdb55;
+  border-color: #635bdb;
+}
+.delete-confirm-field input[aria-invalid='true'] {
+  border-color: #c0392b;
+  background: #fffafa;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.primary-button.danger {
+  background: #c0392b;
+  box-shadow: 0 4px 10px #c0392b33;
+}
+.primary-button.danger:hover {
+  background: #a93226;
+}
+.primary-button.danger:disabled {
+  background: #d9c6c4;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .delete-account-section { padding: 16px; }
+  .delete-account-head { flex-direction: column; }
+  .delete-account-open { width: 100%; }
+  .modal { padding: 18px; }
+}

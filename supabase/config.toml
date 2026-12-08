@@ -1,0 +1,29 @@
+# Supabase CLI-Konfiguration (siehe https://supabase.com/docs/guides/functions/function-configuration)
+#
+# Diese Datei dokumentiert und erzwingt die Funktions-spezifischen Einstellungen.
+# Verwendete Supabase-CLI: 3.5.0 (verfügbar unter /home/nuc/.supabase/bin/supabase).
+#
+# WICHTIG: `verify_jwt` bleibt AUSDRÜCKLICH aktiv (`true`). Das ist der sichere
+# Default, aber hier explizit gesetzt, damit ein späterer `config`-Wechsel oder ein
+# `--no-verify-jwt` beim Deploy nicht versehentlich die Authentifizierung abschaltet.
+#
+# Der Endpunkt ist ausschließlich mit einem Nutzer-JWT (Authorization: Bearer ...)
+# erreichbar. Es gibt keine serverseitige Zweit-Authentifizierung nötig: Die
+# Passwortprüfung läuft zusätzlich in der Funktion (siehe index.ts).
+
+project_id = "billapp"
+
+[functions.delete-account]
+# JWT-Verifizierung aktiv lassen: der Plattform-Layer prüft den Authorization-
+# Bearer-Token, BEVOR der Handler läuft. Ohne gültigen Nutzer-JWT antwortet die
+# Edge Function mit 401 – unabhängig von der Logik im Handler.
+verify_jwt = true
+
+# Kein import_map / keine eigene entrypoint nötig:
+#  - Standard-Entypoint: supabase/functions/delete-account/index.ts
+#  - Abhängigkeit (supabase-js v2) wird per npm:-Spezifikation importiert.
+#
+# Bereinigen/Prüfen (deploy mit explizitem Sicherheits-Versprechen):
+#   supabase functions deploy delete-account --verify-jwt
+# oder lokal prüfen (ohne --no-verify-jwt):
+#   supabase functions serve delete-account

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { CURRENCIES, DEFAULT_CURRENCY, isCurrency } from './lib/currencies'
+import DeleteAccountSection from './DeleteAccountSection'
 
 type Profile = {
   id: string
@@ -78,7 +79,8 @@ function Settings({ userId, userEmail, supabase }: Props) {
   if (loading) return <section className="content-card settings-card">Einstellungen werden geladen …</section>
 
   return (
-    <form className="settings-card content-card" onSubmit={save}>
+    <>
+      <form className="settings-card content-card" onSubmit={save}>
       <div className="card-heading">
         <div><h2 className="page-title">Firmendaten</h2><p>Diese Angaben werden später automatisch auf neuen Rechnungen verwendet.</p></div>
       </div>
@@ -119,6 +121,19 @@ function Settings({ userId, userEmail, supabase }: Props) {
       </section>
       <div className="settings-actions"><button className="primary-button" type="submit" disabled={saving}>{saving ? 'Speichert …' : 'Einstellungen speichern'}</button></div>
     </form>
+
+    {/*
+      Abschnitt "Mein Konto löschen" liegt bewusst AUSSERHALB des Formulars
+      (nicht mitgespeichert, kein Eingabefeld mit umschließendem form).
+    */}
+    <DeleteAccountSection
+      supabase={supabase}
+      onDeleted={async () => {
+        // Nach erfolgreicher Löschung zur Startseite wechseln.
+        window.location.assign('/')
+      }}
+    />
+    </>
   )
 }
 

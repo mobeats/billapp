@@ -74,7 +74,7 @@ function Settings({ userId, userEmail, supabase }: Props) {
   return (
     <form className="settings-card content-card" onSubmit={save}>
       <div className="card-heading">
-        <div><h2>Firmendaten</h2><p>Diese Angaben werden später automatisch auf neuen Rechnungen verwendet.</p></div>
+        <div><h2 className="page-title">Firmendaten</h2><p>Diese Angaben werden später automatisch auf neuen Rechnungen verwendet.</p></div>
       </div>
       {error && <p className="settings-message error">{error}</p>}
       {success && <p className="settings-message success">{success}</p>}

@@ -160,7 +160,7 @@ function Customers({ userId, supabase }: Props) {
     <section className="content-card customers-card">
       <div className="card-heading">
         <div>
-          <h2>Kunden</h2>
+          <h2 className="page-title">Kunden</h2>
           <p>Alle Kunden deines Kontos</p>
         </div>
         <button type="button" className="primary-button" onClick={startCreate}>

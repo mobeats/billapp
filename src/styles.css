@@ -47,6 +47,7 @@ button { cursor: pointer; }
 .eyebrow { color: #9a9eac; font-size: 9px; font-weight: 700; letter-spacing: 1.1px; margin: 0 0 9px; }
 h1, h2, p { margin-top: 0; }
 h1 { font: 800 27px Manrope, sans-serif; letter-spacing: -.8px; margin-bottom: 6px; }
+.card-heading h2.page-title { font: 800 27px Manrope, sans-serif; letter-spacing: -.8px; margin: 0 0 6px; }
 .subheading { color: #858b9b; font-size: 12px; margin: 0; }
 .primary-button { border: 0; border-radius: 8px; background: var(--purple); color: #fff; padding: 11px 16px; font-size: 11px; font-weight: 700; box-shadow: 0 4px 10px #635bdb2b; }
 .primary-button:hover { background: #5149c5; }
@@ -343,3 +344,6 @@ td { font-size: 13px; }
   .invoice-paper { display: block !important; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; font-size: 10pt; }
   .invoice-paper-table th, .invoice-paper-table td { font-size: 9pt; padding: 6px 8px; }
 }
+
+/* Seitenüberschriften: einheitlich wie 'Willkommen' (h1) */
+.card-heading h2.page-title { font: 800 27px Manrope, sans-serif; letter-spacing: -.8px; margin: 0 0 6px; }

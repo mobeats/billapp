@@ -138,7 +138,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
           <section className="welcome-row">
             <div>
               <p className="eyebrow">BILLAPP 2.0 · DEIN ARBEITSBEREICH</p>
-              <h1>{active === 'Übersicht' ? 'Willkommen 👋' : active}</h1>
+              <h1>{active === 'Übersicht' ? 'Willkommen' : active}</h1>
               <p className="subheading">
                 {active === 'Übersicht'
                   ? 'Hier siehst du deine Rechnungen und Kunden aus deinem Billapp-Konto.'

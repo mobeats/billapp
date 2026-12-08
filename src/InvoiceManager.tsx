@@ -574,7 +574,7 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
   return (
     <section className="invoice-manager content-card">
       <div className="card-heading">
-        <div><h2>Rechnungen</h2><p>Alle Rechnungen deines Kontos</p></div>
+        <div><h2 className="page-title">Rechnungen</h2><p>Alle Rechnungen deines Kontos</p></div>
         <button className="primary-button" onClick={openCreate}>＋ Neue Rechnung</button>
       </div>
       {error && <p className="settings-message error" role="alert">{error}</p>}

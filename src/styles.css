@@ -283,12 +283,14 @@ td { font-size: 13px; }
 .actions-column { width: 1%; white-space: nowrap; text-align: right; }
 .actions-column .text-button + .text-button { margin-left: 14px; }
 .text-button.danger { color: #c0392b; }
-.action-button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e3e5ed; background: #fff; color: #4a5165; border-radius: 8px; padding: 9px 12px; font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.action-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid #e3e5ed; background: #fff; color: #4a5165; border-radius: 8px; padding: 11px 16px; font-size: 13px; font-weight: 700; line-height: 1; white-space: nowrap; }
 .action-button:hover { background: #f8f8fc; border-color: #d3d6e0; }
 .action-button:active { background: #f1f1f7; }
-.action-button svg { display: inline-block; flex: 0 0 auto; }
+.action-button svg { display: inline-block; flex: 0 0 auto; width: 17px; height: 17px; }
 .action-button.danger { color: #c0392b; border-color: #f0d6d2; }
 .action-button.danger:hover { background: #fdf4f3; border-color: #e8bdb7; }
+.view-actions { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.view-actions .primary-button { margin-left: 0; }
 .danger-button { background: #c0392b !important; box-shadow: 0 4px 10px #c0392b33 !important; }
 .customers-form .settings-grid { padding: 0 23px; }
 .customers-form .settings-actions { padding: 18px 23px 0; }

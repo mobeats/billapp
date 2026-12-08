@@ -37,6 +37,9 @@ const STATUS_CLASS: Record<InvoiceStatus, string> = { draft: 'status-draft', sen
 const statusLabel = (status: string) => STATUS_LABEL[(status as InvoiceStatus)] ?? 'Offen'
 const statusClass = (status: string) => STATUS_CLASS[(status as InvoiceStatus)] ?? 'status-open'
 
+// Rechnungsnummer in der Übersicht ist der Öffnen-Auslöser: Sie öffnet die vollständige
+// Rechnungsansicht (mit Positionen). Das eigentliche Öffnen geschieht in openView().
+
 // Erzeugt ein PDF der fertigen Rechnung. Blöcke werden seitenweise fortgesetzt,
 // sodass viele Positionen nie abgeschnitten werden.
 function buildPdf(data: PaperData) {
@@ -191,12 +194,19 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
       setProfile({ ...data, tax_rate: Number(data.tax_rate ?? 19), tax_mode: data.tax_mode ?? 'standard', currency: data.currency ?? 'EUR' })
       setTaxRate(Number(data.tax_rate ?? 19))
     }
-    setCustomers((c.data ?? []) as Customer[])
-    setInvoices((i.data ?? []).map(row => ({ ...row, gross: Number(row.gross ?? 0) })) as Invoice[])
+    // Kunden und Rechnungen nur bei erfolgreicher Abfrage übernehmen: ohne
+    // vollständige Liste dürfen keine Zeilen als klickbare Rechnungen erscheinen.
+    setCustomers(c.error ? [] : (c.data ?? []) as Customer[])
+    if (i.error) { setInvoices([]); setError('Rechnungen konnten nicht geladen werden: ' + i.error.message) }
+    else setInvoices((i.data ?? []).map(row => ({ ...row, gross: Number(row.gross ?? 0) })) as Invoice[])
     setLoading(false)
   }
 
-  useEffect(() => { void loadData() }, [userId, supabase])
+  useEffect(() => {
+    void loadData()
+    // loadData nutzt keine abhängigen State-Werte; nur userId/supabase ändern das Datenpaket.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, supabase])
 
   const currency = profile?.currency || 'EUR'
   const subtotal = useMemo(() => round(lines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity)) * Math.max(0, Number(line.unit_price)), 0)), [lines])
@@ -254,20 +264,26 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
   const invoiceSelect = 'id,number,customer,customer_id,customer_address,client_email,date,due_date,gross,status,currency,notes,net,vat,subtotal,tax_rate,tax_amount,total'
 
   async function openEdit(invoice: Invoice) {
-    setMode('form'); setError(''); setSuccess(''); setBusy(true)
+    // Liste bleibt sichtbar, bis die Rechnung vollständig geladen ist (kein Mischzustand).
+    setMode('list'); setError(''); setSuccess(''); setBusy(true)
     setEditingInvoice(invoice); setInvoiceStatus(invoice.status)
     const { data, error: loadError } = await supabase.from('invoices').select(invoiceSelect)
       .eq('id', invoice.id).eq('user_id', userId).maybeSingle()
-    const items = loadError ? { data: [] as Line[], error: loadError } : await supabase.from('invoice_items')
-      .select('id,description,quantity,unit_price,line_net').eq('invoice_id', invoice.id).order('id')
-    if (loadError || items.error || !data) {
-      setError('Rechnung konnte nicht geladen werden: ' + (loadError?.message ?? items.error?.message ?? 'nicht gefunden'))
-      setBusy(false); return
+    if (loadError || !data) {
+      setError('Rechnung konnte nicht geladen werden: ' + (loadError?.message ?? 'nicht gefunden'))
+      setViewInvoice(null); setMode('list'); setBusy(false); return
     }
-    const itemLines: Line[] = (items.data ?? []).map(row => ({
+    const items = await supabase.from('invoice_items')
+      .select('id,description,quantity,unit_price,line_net').eq('invoice_id', invoice.id).order('id')
+    if (items.error) {
+      setError('Rechnung konnte nicht geladen werden: ' + (items.error.message ?? 'nicht gefunden'))
+      setViewInvoice(null); setMode('list'); setBusy(false); return
+    }
+    // Keine Leerzeile als „Vorhandensein" von Positionen wiederverwenden:
+    // die Liste bleibt leer, solange keine gespeicherten Positionen existieren.
+    setLines((items.data ?? []).map(row => ({
       id: row.id, description: row.description, quantity: Number(row.quantity), unit_price: Number(row.unit_price), line_net: Number(row.line_net ?? 0),
-    }))
-    setLines(itemLines.length > 0 ? itemLines : [{ description: '', quantity: 1, unit_price: 0, line_net: 0 }])
+    })))
     setCustomerId((data.customer_id as string) ?? '')
     setCustomerName(data.customer ?? '')
     setCustomerEmail(data.client_email ?? '')
@@ -278,6 +294,8 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
     setTaxRate(Number(data.tax_rate ?? profile?.tax_rate ?? 19))
     setInvoiceStatus((data.status as InvoiceStatus) ?? 'draft')
     setBusy(false)
+    // Nach vollständigem Laden öffnet sich das Bearbeiten-Formular
+    setMode('form')
   }
 
   async function openView(invoice: Invoice) {
@@ -286,9 +304,13 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
       .eq('id', invoice.id).eq('user_id', userId).maybeSingle()
     const items = loadError ? { data: [] as Line[], error: loadError } : await supabase.from('invoice_items')
       .select('id,description,quantity,unit_price,line_net').eq('invoice_id', invoice.id).order('id')
-    if (loadError || items.error || !data) {
-      setError('Rechnung konnte nicht geladen werden: ' + (loadError?.message ?? items.error?.message ?? 'nicht gefunden'))
-      setBusy(false); return
+    if (loadError || items.error) {
+      setError('Rechnung konnte nicht geladen werden: ' + (loadError?.message ?? items.error?.message ?? 'unbekannter Fehler') + '. Bitte versuche es erneut oder lade die Übersicht neu.')
+      setViewInvoice(null); setMode('list'); setBusy(false); return
+    }
+    if (!data) {
+      setError('Rechnung nicht gefunden oder ohne Berechtigung. Die Übersicht zeigt die aktuellen Daten.')
+      setViewInvoice(null); setMode('list'); setBusy(false); return
     }
     const itemLines: Line[] = (items.data ?? []).map(row => ({
       id: row.id, description: row.description, quantity: Number(row.quantity), unit_price: Number(row.unit_price), line_net: Number(row.line_net ?? 0),
@@ -404,7 +426,7 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
     finally { setBusy(false) }
   }
 
-  if (loading) return <section className="content-card invoice-manager">Rechnungen werden geladen …</section>
+  if (mode === 'view' && !viewInvoice) return <section className="content-card invoice-manager">Rechnung wird geladen …</section>
 
   if (mode === 'view' && viewInvoice) {
     const v = viewInvoice
@@ -549,31 +571,30 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
         <div><h2>Rechnungen</h2><p>Alle Rechnungen deines Kontos</p></div>
         <button className="primary-button" onClick={openCreate}>＋ Neue Rechnung</button>
       </div>
-      {error && <p className="settings-message error">{error}</p>}
-      {success && <p className="settings-message success">{success}</p>}
+      {error && <p className="settings-message error" role="alert">{error}</p>}
+      {success && <p className="settings-message success" role="status">{success}</p>}
+      {loading && <p className="settings-message">Rechnungen werden geladen …</p>}
       <div className="table-wrap"><table>
         <thead><tr><th>RECHNUNG</th><th>KUNDE</th><th>DATUM</th><th>FÄLLIG</th><th>BETRAG</th><th>STATUS</th><th>AKTIONEN</th></tr></thead>
         <tbody>
           {invoices.map(invoice => (
             <tr key={invoice.id}>
-              <td className="invoice-number">{invoice.number}</td>
+              <td className="invoice-number"><a className="invoice-open-button" href={`/rechnung/${invoice.id}`} onClick={e => { e.preventDefault(); void openView(invoice) }} aria-label={`Rechnung ${invoice.number} öffnen`} title="Rechnung öffnen">{invoice.number}</a></td>
               <td>{invoice.customer}</td>
               <td>{fmtDate(invoice.date)}</td>
               <td>{fmtDate(invoice.due_date)}</td>
               <td className="amount-cell">{money(invoice.gross, invoice.currency)}</td>
               <td><span className={`status ${statusClass(invoice.status)}`}>{statusLabel(invoice.status)}</span></td>
               <td className="invoice-actions-cell">
-                <button className="text-button" onClick={() => void openView(invoice)}>Öffnen</button>
                 <button className="text-button" onClick={() => void openEdit(invoice)}>Bearbeiten</button>
-                {invoice.status !== 'paid' && <button className="text-button" disabled={updatingStatusId === invoice.id} onClick={() => void setStatus(invoice, 'paid')}>Als bezahlt</button>}
                 <button className="text-button danger" onClick={() => setDeleteTarget(invoice)}>Löschen</button>
               </td>
             </tr>
           ))}
-          {invoices.length === 0 && <tr><td colSpan={7} className="empty-state">Noch keine Rechnungen vorhanden.</td></tr>}
+          {!loading && invoices.length === 0 && <tr><td colSpan={7} className="empty-state">Noch keine Rechnungen vorhanden.</td></tr>}
         </tbody>
       </table></div>
-      <div className="table-footer">{invoices.length} Rechnungen</div>
+      <div className="table-footer">{loading ? 'Rechnungen werden geladen …' : `${invoices.length} Rechnungen`}</div>
       <div className="settings-actions"><button className="secondary-button" onClick={onBack}>Zur Übersicht</button></div>
       {deleteTarget && <DeleteDialog target={deleteTarget} busy={deletingId === deleteTarget.id} onCancel={() => setDeleteTarget(null)} onConfirm={() => void deleteInvoice(deleteTarget)} />}
     </section>

@@ -133,7 +133,9 @@ td { padding: 15px 16px; border-top: 1px solid #f0f1f5; color: #555c6e; font-siz
 .settings-section h3 { margin: 0 0 7px; font: 700 14px Manrope, sans-serif; }
 .settings-hint { color: var(--muted); font-size: 11px; margin: 0 0 14px; }
 .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.settings-grid-targets { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr); }
+.settings-grid-targets { grid-template-columns: minmax(0, 1fr); }
+.settings-grid-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+.tax-rate-field { max-width: none; }
 .settings-grid label, .tax-rate-field { display: flex; flex-direction: column; gap: 6px; color: #687083; font-size: 11px; font-weight: 600; }
 .settings-grid label.wide { grid-column: 1 / -1; }
 .settings-grid input, .settings-grid textarea, .settings-grid select, .tax-rate-field select {
@@ -150,7 +152,7 @@ td { padding: 15px 16px; border-top: 1px solid #f0f1f5; color: #555c6e; font-siz
 .tax-option strong, .tax-option small { display: block; }
 .tax-option strong { color: #34394a; font-size: 12px; }
 .tax-option small { color: var(--muted); font-size: 10px; margin-top: 4px; }
-.tax-rate-field { max-width: 240px; margin-top: 15px; }
+.tax-rate-field { max-width: none; }
 .settings-actions { display: flex; justify-content: flex-end; padding: 0 23px; }
 .settings-message { margin: 16px 23px 0; padding: 10px 12px; border-radius: 7px; font-size: 11px; }
 .settings-message.error { color: #b94a48; background: #fff0f0; }

@@ -91,15 +91,17 @@ function Settings({ userId, userEmail, supabase }: Props) {
         </div>
       </section>
       <section className="settings-section">
-        <label className="tax-rate-field">Standard-Steuersatz
-          <select value={profile.tax_rate} onChange={e => change('tax_rate', Number(e.target.value))}>
-            <option value={19}>19 %</option><option value={7}>7 %</option><option value={0}>0 %</option>
-          </select>
-        </label>
+        <div className="settings-grid settings-grid-top">
+          <label>Währung<select value={profile.currency} onChange={e => change('currency', e.target.value)}><option value="EUR">Euro (EUR)</option></select></label>
+          <label className="tax-rate-field">Standard-Steuersatz
+            <select value={profile.tax_rate} onChange={e => change('tax_rate', Number(e.target.value))}>
+              <option value={19}>19 %</option><option value={7}>7 %</option><option value={0}>0 %</option>
+            </select>
+          </label>
+        </div>
       </section>
       <section className="settings-section">
         <div className="settings-grid settings-grid-targets">
-          <label>Währung<select value={profile.currency} onChange={e => change('currency', e.target.value)}><option value="EUR">Euro (EUR)</option></select></label>
           <label className="terms-goal">Standard-Zahlungsziel<input value={profile.payment_terms ?? ''} onChange={e => change('payment_terms', e.target.value)} placeholder="14 Tage" /></label>
         </div>
       </section>

@@ -66,6 +66,7 @@ h1 { font: 800 27px Manrope, sans-serif; letter-spacing: -.8px; margin-bottom: 6
 .trend { color: #2da47b; font-weight: 700; margin-right: 4px; }
 .neutral { color: #747b8e; font-weight: 700; margin-right: 4px; }
 .content-card { overflow: hidden; }
+.invoice-manager.content-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .card-heading { padding: 21px 23px 17px; display: flex; align-items: center; justify-content: space-between; }
 .card-heading h2 { font: 700 15px Manrope, sans-serif; margin-bottom: 5px; letter-spacing: -.2px; }
 .card-heading p { color: #979cab; font-size: 10px; margin: 0; }

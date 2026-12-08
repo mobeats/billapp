@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { CURRENCIES, DEFAULT_CURRENCY, isCurrency } from './lib/currencies'
 
 type Profile = {
   id: string
@@ -19,7 +20,7 @@ type Profile = {
 const emptyProfile = (id: string, email: string): Profile => ({
   id, company_name: '', name: '', seller_address: '', email, phone: '',
   tax_number: '', vat_id: '', iban: '', tax_rate: 19,
-  currency: 'EUR', payment_terms: '14 Tage',
+  currency: DEFAULT_CURRENCY, payment_terms: '14 Tage',
 })
 
 type Props = { userId: string; userEmail: string; supabase: SupabaseClient }
@@ -41,7 +42,11 @@ function Settings({ userId, userEmail, supabase }: Props) {
         .maybeSingle()
       if (!alive) return
       if (loadError) setError(loadError.message)
-      if (data) setProfile({ ...emptyProfile(userId, userEmail), ...data, tax_rate: Number(data.tax_rate ?? 19) })
+      if (data) {
+        // Alte/ungültige Werte auf den gültigen Wert (EUR) zurückfallen lassen.
+        const stored = isCurrency(data.currency) ? data.currency : DEFAULT_CURRENCY
+        setProfile({ ...emptyProfile(userId, userEmail), ...data, currency: stored, tax_rate: Number(data.tax_rate ?? 19) })
+      }
       setLoading(false)
     }
     void load()
@@ -60,6 +65,7 @@ function Settings({ userId, userEmail, supabase }: Props) {
       ...profile,
       tax_rate: Number(profile.tax_rate),
       tax_mode: 'standard',
+      currency: isCurrency(profile.currency) ? profile.currency : DEFAULT_CURRENCY,
       email: userEmail,
       updated_at: new Date().toISOString(),
     }
@@ -92,7 +98,13 @@ function Settings({ userId, userEmail, supabase }: Props) {
       </section>
       <section className="settings-section">
         <div className="settings-grid settings-grid-top">
-          <label>Währung<select value={profile.currency} onChange={e => change('currency', e.target.value)}><option value="EUR">Euro (EUR)</option></select></label>
+          <label>Währung
+            <select value={isCurrency(profile.currency) ? profile.currency : DEFAULT_CURRENCY} onChange={e => change('currency', e.target.value)}>
+              {CURRENCIES.map(c => (
+                <option key={c.code} value={c.code}>{c.label}</option>
+              ))}
+            </select>
+          </label>
           <label className="tax-rate-field">Standard-Steuersatz
             <select value={profile.tax_rate} onChange={e => change('tax_rate', Number(e.target.value))}>
               <option value={19}>19 %</option><option value={7}>7 %</option><option value={0}>0 %</option>

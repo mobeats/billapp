@@ -98,10 +98,22 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
     [invoice.number, invoice.customer, statusLabel[invoice.status]].join(' ').toLowerCase().includes(query.toLowerCase()),
   ), [invoices, query])
 
-  const invoiceVolume = invoices.reduce((sum, invoice) => sum + invoice.gross, 0)
-  const paidAmount = invoices.filter((invoice) => invoice.status === 'paid').reduce((sum, invoice) => sum + invoice.gross, 0)
-  const openAmount = invoices.filter((invoice) => invoice.status !== 'paid').reduce((sum, invoice) => sum + invoice.gross, 0)
-  const currency = invoices[0]?.currency ?? 'EUR'
+  // Summen werden pro Währung getrennt gebildet – ohne Umrechnung (Auftrag).
+  const totals = (list: typeof invoices) => {
+    const byCurrency = new Map<string, number>()
+    for (const invoice of list) {
+      const code = invoice.currency || 'EUR'
+      byCurrency.set(code, (byCurrency.get(code) ?? 0) + invoice.gross)
+    }
+    return byCurrency
+  }
+  const volumeByCurrency = totals(invoices)
+  const paidByCurrency = totals(invoices.filter((invoice) => invoice.status === 'paid'))
+  const openByCurrency = totals(invoices.filter((invoice) => invoice.status !== 'paid'))
+  const sumString = (byCurrency: Map<string, number>) =>
+    Array.from(byCurrency.entries())
+      .map(([code, amount]) => `${currencyFormat(amount, code)} (${code})`)
+      .join(' + ')
 
   return (
     <div className="app-shell">
@@ -154,17 +166,17 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
           <section className="stats-grid" aria-label="Kennzahlen">
             <article className="stat-card">
               <div className="stat-top"><span>Rechnungsvolumen</span><span className="stat-icon purple">↗</span></div>
-              <strong>{loading ? '…' : currencyFormat(invoiceVolume, currency)}</strong>
+              <strong>{loading ? '…' : sumString(volumeByCurrency)}</strong>
               <div className="stat-foot">Summe der letzten 10 Rechnungen</div>
             </article>
             <article className="stat-card">
               <div className="stat-top"><span>Offen</span><span className="stat-icon amber">◷</span></div>
-              <strong>{loading ? '…' : currencyFormat(openAmount, currency)}</strong>
+              <strong>{loading ? '…' : sumString(openByCurrency)}</strong>
               <div className="stat-foot">Noch nicht als bezahlt markiert</div>
             </article>
             <article className="stat-card">
               <div className="stat-top"><span>Bezahlt</span><span className="stat-icon green">✓</span></div>
-              <strong>{loading ? '…' : currencyFormat(paidAmount, currency)}</strong>
+              <strong>{loading ? '…' : sumString(paidByCurrency)}</strong>
               <div className="stat-foot">Als bezahlt markierte Rechnungen</div>
             </article>
             <article className="stat-card">

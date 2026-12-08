@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { jsPDF } from 'jspdf'
+import { jsPDF, type jsPDF as JsPDF } from 'jspdf'
+import { money as formatMoney } from './lib/currencies'
 
 export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue'
 
@@ -24,8 +25,37 @@ type PaperData = {
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
-const money = (value: number, currency = 'EUR') => new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(value)
+const money = (value: number, currency = 'EUR') => formatMoney(value, currency)
 const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100
+
+// Ein eingebetteter TrueType-Font (DejaVu Sans) ist Pflicht, damit Nicht-Latin-1
+// Zeichen wie 'zł', 'Kč' und '€' im PDF korrekt erscheinen (Standard-Helvetica
+// setzt sie auf Code-Fehler oder lässt '€' weg).
+const FONT_FILE = 'DejaVuSans.ttf'
+let fontData: Promise<string> | null = null
+
+function fontBase64(): Promise<string> {
+  if (!fontData) {
+    fontData = (async () => {
+      const response = await fetch(`/fonts/${FONT_FILE}`)
+      if (!response.ok) throw new Error(`Font konnte nicht geladen werden (HTTP ${response.status})`)
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      return Buffer.from(bytes).toString('base64')
+    })()
+  }
+  return fontData
+}
+
+/**
+ * Registriert den TTF-Font in einem jsPDF-Dokument. addFont ist dokument-spezifisch,
+ * daher pro Dokument aufrufen; die (umgewandelten) Bytes werden nur einmal gecacht.
+ */
+async function registerPdfFont(doc: JsPDF) {
+  const base64 = await fontBase64()
+  doc.addFileToVFS(FONT_FILE, base64)
+  doc.addFont(FONT_FILE, 'DejaVu', 'normal')
+  doc.setFont('DejaVu', 'normal')
+}
 const fmtDate = (value?: string | null) => {
   if (!value) return '—'
   const parsed = new Date(value.length === 10 ? `${value}T00:00:00` : value)
@@ -42,7 +72,7 @@ const statusClass = (status: string) => STATUS_CLASS[(status as InvoiceStatus)] 
 
 // Erzeugt ein PDF der fertigen Rechnung. Blöcke werden seitenweise fortgesetzt,
 // sodass viele Positionen nie abgeschnitten werden.
-function buildPdf(data: PaperData) {
+async function buildPdf(data: PaperData) {
   const { invoice, profile, customerName, customerAddress, customerEmail, lines, subtotal, taxAmount, total, notes } = data
   const currency = data.invoice.currency || 'EUR'
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
@@ -50,8 +80,9 @@ function buildPdf(data: PaperData) {
   const margin = 40
   const right = doc.internal.pageSize.getWidth() - margin
   let y = 46
+  await registerPdfFont(doc)
 
-  const setFont = (size: number, bold = false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size) }
+  const setFont = (size: number, bold = false) => { doc.setFont('DejaVu', bold ? 'bold' : 'normal'); doc.setFontSize(size) }
   const print = (text: string, x: number, yy: number, size = 10, bold = false, color: [number, number, number] = [40, 45, 60]) => {
     setFont(size, bold); doc.setTextColor(color[0], color[1], color[2]); doc.text(text, x, yy)
   }
@@ -421,7 +452,10 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
   async function downloadPdf() {
     if (!viewInvoice) return
     setBusy(true); setError('')
-    try { buildPdf(viewInvoice).save(`${viewInvoice.invoice.number}.pdf`) }
+    try {
+      const doc = await buildPdf(viewInvoice)
+      doc.save(`${viewInvoice.invoice.number}.pdf`)
+    }
     catch (err) { setError('PDF konnte nicht erstellt werden: ' + (err instanceof Error ? err.message : 'unbekannter Fehler')) }
     finally { setBusy(false) }
   }

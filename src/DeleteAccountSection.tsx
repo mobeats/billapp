@@ -88,11 +88,6 @@ export default function DeleteAccountSection({ supabase, onDeleted }: Props) {
               Firmenprofil, Firmeneinstellungen, zugehörige Dateien (z. B. Firmenlogo) und dein Benutzerkonto. Diese
               Aktion kann nicht rückgängig gemacht werden.
             </p>
-            <p className="modal-hint">
-              Rechnungsbelege können je nach anwendbarem Recht aufbewahrungspflichtig sein. Sollte das gelten, wende
-              dich bitte vor der Löschung an deine Steuerberatung bzw. an den Betreiber von Billapp.
-            </p>
-
             <label className="delete-password-field">
               <span>Aktuelles Passwort</span>
               <input

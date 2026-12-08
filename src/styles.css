@@ -851,7 +851,9 @@ body .demo-pill { font-size: var(--text-xs); }
 
 /* Navigation / Sidebar */
 body .workspace-label,
-body .nav-item { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+body .nav-item { font-weight: var(--weight-semibold); }
+body .workspace-label { font-size: var(--text-sm); }
+body .nav-item { font-size: var(--text-base); }
 body .workspace-label { letter-spacing: 1.15px; }
 body .nav-icon { font-size: var(--text-lg); }
 body .profile strong { font-size: var(--text-base); font-weight: var(--weight-bold); }
@@ -1014,7 +1016,21 @@ body .status { font-size: var(--text-xs); font-weight: var(--weight-semibold); l
 /* Mein Konto löschen (Bereich + Dialog) — Größen beibehalten, Zeilenhöhen vereinheitlichen */
 body .delete-account-head h3 { font-size: 20px; line-height: var(--leading-snug); }
 body .delete-account-head p { font-size: var(--text-base); line-height: var(--leading-relaxed); }
-body .delete-account-open { font-size: var(--text-base); }
+/* Mein Konto löschen — Button wie die Standard-Primärbuttons (12px/700, 11px 16px),
+     aber rot (Gefahr) statt violett. Farben/Funktionen bleiben. */
+body .delete-account-open {
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-normal);
+  padding: 11px 16px;
+  border-radius: 8px;
+  background: #c0392b;
+  color: #fff;
+  box-shadow: 0 4px 10px #c0392b33;
+}
+body .delete-account-open:hover { background: #a93226; }
+body .delete-account-open:active { background: #96291d; }
 body .delete-account-section .modal h3 { font-size: 22px; line-height: var(--leading-snug); }
 body .delete-account-section .modal-warning { font-size: var(--text-base); line-height: var(--leading-relaxed); }
 body .delete-account-section .modal-hint { font-size: var(--text-base); line-height: var(--leading-relaxed); }
@@ -1045,6 +1061,8 @@ body .empty-state { font-size: var(--text-base); line-height: var(--leading-rela
   body .invoice-manager .invoice-totals .grand-total strong { font-size: 19px; }
   body .delete-account-head h3 { font-size: 19px; }
   body .delete-account-section .modal h3 { font-size: 20px; }
+  /* Navigations-Links auf Mobil-Icon-Ebene (nur aktiver Link zeigt sein Label) */
+  body .nav-item:not(.active) { font-size: 0; }
 }
 /* ==========================================================================
    Spezifitäts-Schlussstrich: deckt die übrigen, älter spezifizierten

@@ -133,14 +133,6 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
       </aside>
 
       <main className="main-content">
-        <header className="topbar">
-          <div className="breadcrumb">Arbeitsbereich <span>/</span> {active}</div>
-          <div className="topbar-actions">
-            <span className="demo-pill"><i /> ECHTE DATEN</span>
-            <div className="avatar small">{userEmail.slice(0, 1).toUpperCase()}</div>
-          </div>
-        </header>
-
         <div className="page-content">
           {active === 'Firmendaten' ? <Settings userId={userId} userEmail={userEmail} supabase={supabase} /> : active === 'Kunden' ? <Customers userId={userId} supabase={supabase} /> : active === 'Rechnungen' || active === 'Neue Rechnung' ? <InvoiceManager userId={userId} supabase={supabase} startNew={active === 'Neue Rechnung'} onBack={() => setActive('Übersicht')} /> : <>
           <section className="welcome-row">

@@ -79,7 +79,6 @@ function Settings({ userId, userEmail, supabase }: Props) {
       {error && <p className="settings-message error">{error}</p>}
       {success && <p className="settings-message success">{success}</p>}
       <section className="settings-section">
-        <h3>Deine Firmendaten</h3>
         <div className="settings-grid">
           <label>Firmenname<input value={profile.company_name} onChange={e => change('company_name', e.target.value)} placeholder="Musterfirma" /></label>
           <label>Ansprechpartner<input value={profile.name} onChange={e => change('name', e.target.value)} placeholder="Vor- und Nachname" /></label>
@@ -88,11 +87,10 @@ function Settings({ userId, userEmail, supabase }: Props) {
           <label>Telefon<input value={profile.phone} onChange={e => change('phone', e.target.value)} /></label>
           <label>Steuernummer<input value={profile.tax_number} onChange={e => change('tax_number', e.target.value)} /></label>
           <label>USt-IdNr. (VAT ID)<input value={profile.vat_id} onChange={e => change('vat_id', e.target.value)} /></label>
-          <label className="wide">IBAN<input value={profile.iban} onChange={e => change('iban', e.target.value)} placeholder="DE…" /></label>
+          <label>IBAN<input value={profile.iban} onChange={e => change('iban', e.target.value)} placeholder="DE…" /></label>
         </div>
       </section>
       <section className="settings-section">
-        <h3>Steuersatz</h3>
         <label className="tax-rate-field">Standard-Steuersatz
           <select value={profile.tax_rate} onChange={e => change('tax_rate', Number(e.target.value))}>
             <option value={19}>19 %</option><option value={7}>7 %</option><option value={0}>0 %</option>
@@ -100,10 +98,9 @@ function Settings({ userId, userEmail, supabase }: Props) {
         </label>
       </section>
       <section className="settings-section">
-        <h3>Rechnungsvorgaben</h3>
-        <div className="settings-grid">
+        <div className="settings-grid settings-grid-targets">
           <label>Währung<select value={profile.currency} onChange={e => change('currency', e.target.value)}><option value="EUR">Euro (EUR)</option></select></label>
-          <label>Standard-Zahlungsziel<input value={profile.payment_terms ?? ''} onChange={e => change('payment_terms', e.target.value)} placeholder="14 Tage" /></label>
+          <label className="terms-goal">Standard-Zahlungsziel<input value={profile.payment_terms ?? ''} onChange={e => change('payment_terms', e.target.value)} placeholder="14 Tage" /></label>
         </div>
       </section>
       <div className="settings-actions"><button className="primary-button" type="submit" disabled={saving}>{saving ? 'Speichert …' : 'Einstellungen speichern'}</button></div>

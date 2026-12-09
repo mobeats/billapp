@@ -46,6 +46,17 @@ const statusLabel: Record<InvoiceStatus, string> = {
   overdue: 'Überfällig',
 }
 
+function ProdukteComingSoon() {
+  return (
+    <div className="coming-soon" role="status">
+      <div className="coming-soon-icon" aria-hidden="true">◇</div>
+      <p className="eyebrow">BILLAPP 2.0 · KÜNFTIGE FUNKTION</p>
+      <h2>Bald verfügbar</h2>
+      <p>Wir arbeiten daran, diesen Bereich für dich bereitzustellen. Schau bald wieder vorbei!</p>
+    </div>
+  )
+}
+
 function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
   const [active, setActive] = useState('Übersicht')
   const [query, setQuery] = useState('')
@@ -145,7 +156,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
 
       <main className="main-content">
         <div className="page-content">
-          {active === 'Firmendaten' ? <Settings userId={userId} userEmail={userEmail} supabase={supabase} /> : active === 'Kunden' ? <Customers userId={userId} supabase={supabase} /> : active === 'Rechnungen' || active === 'Neue Rechnung' ? <InvoiceManager userId={userId} supabase={supabase} startNew={active === 'Neue Rechnung'} onBack={() => setActive('Übersicht')} /> : <>
+          {active === 'Firmendaten' ? <Settings userId={userId} userEmail={userEmail} supabase={supabase} /> : active === 'Kunden' ? <Customers userId={userId} supabase={supabase} /> : active === 'Produkte' ? <ProdukteComingSoon /> : active === 'Rechnungen' || active === 'Neue Rechnung' ? <InvoiceManager userId={userId} supabase={supabase} startNew={active === 'Neue Rechnung'} onBack={() => setActive('Übersicht')} /> : <>
           <section className="welcome-row">
             <div>
               <p className="eyebrow">BILLAPP 2.0 · DEIN ARBEITSBEREICH</p>

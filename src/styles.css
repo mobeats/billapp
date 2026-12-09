@@ -117,6 +117,48 @@ td { padding: 15px 16px; border-top: 1px solid #f0f1f5; color: #555c6e; font-siz
 .status-late { color: #d36a6a; background: #fff0f0; }
 .more-button { border: 0; background: transparent; color: #9298a6; font-size: 17px; }
 .empty-state { text-align: center; color: #8f95a4; padding: 28px; }
+/* Bereich „Produkte": freundlicher Hinweis, keine simulierten Funktionen */
+.coming-soon {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 64px 32px;
+  background: #fff;
+  border: 1px solid #eceef4;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px #252b3d05;
+}
+.coming-soon-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 18px;
+  color: var(--purple);
+  background: #f1efff;
+  border: 1px solid #e2ddfb;
+  border-radius: 16px;
+  font-size: 24px;
+  line-height: 1;
+}
+.coming-soon .eyebrow {
+  margin: 0 0 10px;
+  color: var(--purple);
+  font-size: 10px;
+}
+.coming-soon h2 {
+  margin: 0 0 10px;
+  font: 800 24px Manrope, sans-serif;
+  letter-spacing: -.7px;
+  color: #2c2f3a;
+}
+.coming-soon p:last-child {
+  max-width: 420px;
+  margin: 0;
+  color: #7d8290;
+  font-size: 14px;
+  line-height: 1.6;
+}
 .table-footer { border-top: 1px solid #f0f1f5; padding: 13px 22px; display: flex; justify-content: space-between; align-items: center; color: #9a9eaa; font-size: 9px; }
 .pagination { display: flex; gap: 5px; }
 .pagination button { width: 25px; height: 24px; border: 1px solid #eceef3; border-radius: 5px; color: #7c8291; background: white; font-size: 10px; }

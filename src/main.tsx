@@ -4,6 +4,7 @@ import App from './App'
 import './styles.css'
 import './auth.css'
 import './landing.css'
+import './legal.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

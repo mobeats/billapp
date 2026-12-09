@@ -160,8 +160,8 @@ function LandingPage({ onLogin }: LandingPageProps) {
       <footer className="landing-footer">
         <div className="landing-footer-inner">
           <nav aria-label="Rechtliches" className="landing-footer-nav">
-            <a href="#top">Impressum</a>
-            <a href="#top">Datenschutz</a>
+            <a href="/impressum">Impressum</a>
+            <a href="/datenschutz">Datenschutz</a>
           </nav>
           <p className="footer-bottom">© {new Date().getFullYear()} Billapp 2.0</p>
         </div>

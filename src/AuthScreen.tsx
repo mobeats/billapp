@@ -3,10 +3,11 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 type AuthScreenProps = {
   supabase: SupabaseClient
+  initialMode?: 'login' | 'register'
 }
 
-function AuthScreen({ supabase }: AuthScreenProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+function AuthScreen({ supabase, initialMode = 'login' }: AuthScreenProps) {
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode)
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')

@@ -48,3 +48,57 @@
 .setup-card code { font-size: 13px; }
 .setup-card .setup-note { font-size: 13px; }
 .signout-button { font-size: 12px; }
+
+/* Landingpage: Login/Registrierung als Modal */
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+}
+
+.auth-overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: #2025364d;
+  backdrop-filter: blur(3px);
+  cursor: pointer;
+}
+
+.auth-overlay-panel {
+  position: relative;
+  width: min(100%, 460px);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  background: #f6f7fb;
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 24px 70px #20253633;
+}
+
+.auth-overlay-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #eceef4;
+  border-radius: 50%;
+  background: #fff;
+  color: #737b8e;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.auth-overlay-close:hover { background: #f7f7fc; color: #202536; }
+
+@media (max-width: 560px) {
+  .auth-overlay { padding: 12px; }
+  .auth-overlay-panel { padding: 14px; max-height: calc(100vh - 24px); }
+}

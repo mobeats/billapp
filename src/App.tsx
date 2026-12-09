@@ -1,12 +1,52 @@
 import { useEffect, useState } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import AuthScreen from './AuthScreen'
 import Dashboard from './Dashboard'
+import LandingPage from './LandingPage'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+
+type AuthModalProps = {
+  supabase: SupabaseClient
+  initialMode: 'login' | 'register'
+  onClose: () => void
+}
+
+function AuthModal({ supabase, initialMode, onClose }: AuthModalProps) {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  return (
+    <div className="auth-overlay" role="dialog" aria-modal="true" aria-label="Anmeldung">
+      <button
+        type="button"
+        className="auth-overlay-backdrop"
+        onClick={onClose}
+        aria-label="Schließen"
+      />
+      <div className="auth-overlay-panel">
+        <button
+          type="button"
+          className="auth-overlay-close"
+          onClick={onClose}
+          aria-label="Schließen"
+        >
+          ×
+        </button>
+        <AuthScreen supabase={supabase} initialMode={initialMode} />
+      </div>
+    </div>
+  )
+}
 
 function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [checkingSession, setCheckingSession] = useState(true)
+  const [authMode, setAuthMode] = useState<'login' | 'register' | null>(null)
 
   useEffect(() => {
     if (!supabase) {
@@ -55,7 +95,16 @@ function App() {
     return <main className="auth-page"><div className="auth-loading">Billapp wird geladen …</div></main>
   }
 
-  if (!session) return <AuthScreen supabase={supabase} />
+  if (!session) {
+    return (
+      <>
+        <LandingPage
+          onLogin={() => setAuthMode('login')}
+        />
+        {authMode && <AuthModal supabase={supabase} initialMode={authMode} onClose={() => setAuthMode(null)} />}
+      </>
+    )
+  }
 
   const client = supabase
   return (

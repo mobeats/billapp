@@ -98,7 +98,6 @@ export default function LoginPage() {
       <main className="auth-page">
         <section className="auth-card">
           <div className="auth-intro">
-            <p className="eyebrow">EINFACH. ÜBERSICHTLICH. ABGERECHNET.</p>
             <h1>Willkommen zurück</h1>
             <p>Melde dich mit Ihrer E-Mail-Adresse und Ihrem Passwort an.</p>
           </div>
@@ -107,8 +106,7 @@ export default function LoginPage() {
           <LoginForm />
 
           <p className="auth-legal">
-            Mit der Nutzung stimmst du unseren Nutzungsbedingungen und Datenschutzhinweisen zu.{' '}
-            <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a>
+            Mit der Nutzung stimmst du unseren Nutzungsbedingungen und Datenschutzhinweisen zu.
           </p>
         </section>
       </main>
@@ -122,7 +120,6 @@ export function RegisterPage() {
       <main className="auth-page">
         <section className="auth-card">
           <div className="auth-intro">
-            <p className="eyebrow">EINFACH. ÜBERSICHTLICH. ABGERECHNET.</p>
             <h1>Konto erstellen</h1>
             <p>Registriere dich kostenlos und verwalte deine Rechnungen an einem Ort.</p>
           </div>
@@ -131,8 +128,7 @@ export function RegisterPage() {
           <RegisterForm />
 
           <p className="auth-legal">
-            Mit der Nutzung stimmst du unseren Nutzungsbedingungen und Datenschutzhinweisen zu.{' '}
-            <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a>
+            Mit der Nutzung stimmst du unseren Nutzungsbedingungen und Datenschutzhinweisen zu.
           </p>
         </section>
       </main>

@@ -396,3 +396,89 @@
   color: #4a4231;
   margin-bottom: 8px;
 }
+
+/* Login/Registrierung: moderne Tabs (anchors) und kompakte Karte */
+.auth-shell .auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: #f1f2f8;
+  padding: 4px;
+  border-radius: 10px;
+  margin: 0 0 18px;
+}
+
+.auth-shell .auth-tabs a {
+  display: block;
+  text-align: center;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #6b7283;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-shell .auth-tabs a:hover {
+  background: #ffffff;
+  color: #3b3f52;
+}
+
+.auth-shell .auth-tabs a:focus-visible {
+  outline: 2px solid var(--l-purple);
+  outline-offset: 1px;
+}
+
+/* Aktiver Zustand: weiße Fläche, Violett-Text, dezenter Schatten */
+.auth-shell .auth-tabs a.selected {
+  background: #ffffff;
+  color: var(--l-purple);
+  font-weight: 700;
+  box-shadow: 0 1px 4px #2025361f;
+}
+
+/* Inaktiver Zustand: klar zurückgenommen (kein Unterstrich, keine Violett-Farbe) */
+.auth-shell .auth-tabs a:not(.selected) {
+  color: #6b7283;
+  background: transparent;
+}
+
+/* Kompakte Karte: weniger Leerraum zwischen Header, Überschrift, Formular, Button */
+.auth-shell .auth-card {
+  padding: 26px 28px 24px;
+}
+
+.auth-shell .auth-intro {
+  margin: 0 0 18px;
+}
+
+.auth-shell .auth-intro h1 {
+  margin: 0 0 6px;
+}
+
+.auth-shell .auth-form {
+  gap: 14px;
+}
+
+.auth-shell .auth-legal {
+  margin: 16px 0 0;
+}
+
+.auth-shell .auth-submit {
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .auth-shell .auth-card {
+    padding: 22px 20px 20px;
+  }
+
+  .auth-shell .auth-tabs {
+    margin-bottom: 16px;
+  }
+
+  .auth-shell .auth-form {
+    gap: 12px;
+  }
+}

@@ -639,7 +639,7 @@ textarea {
 .nav-item { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
 .workspace-label { letter-spacing: 1.15px; }
 .nav-icon { font-size: var(--text-lg); }
-.signout-button { font-size: var(--text-sm); font-weight: var(--weight-bold); }
+.signout-button { font-size: var(--text-base); font-weight: var(--weight-semibold); }
 
 /* Topbar / Kopf */
 .breadcrumb { font-size: var(--text-sm); }
@@ -893,7 +893,7 @@ body .workspace-label { font-size: var(--text-sm); }
 body .nav-item { font-size: var(--text-base); }
 body .workspace-label { letter-spacing: 1.15px; }
 body .nav-icon { font-size: var(--text-lg); }
-body .signout-button { font-size: var(--text-sm); font-weight: var(--weight-bold); }
+body .signout-button { font-size: var(--text-base); font-weight: var(--weight-semibold); }
 
 /* Topbar / Kopf */
 body .breadcrumb { font-size: var(--text-sm); }

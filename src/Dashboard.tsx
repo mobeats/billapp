@@ -147,7 +147,10 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button type="button" className="signout-button" onClick={onSignOut}>Abmelden</button>
+          <button type="button" className="signout-button" onClick={onSignOut} aria-label="Abmelden">
+            <span className="nav-icon" aria-hidden="true">⎋</span>
+            Abmelden
+          </button>
         </div>
       </aside>
 

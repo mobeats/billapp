@@ -123,7 +123,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
   const openByCurrency = totals(invoices.filter((invoice) => invoice.status !== 'paid'))
   const sumString = (byCurrency: Map<string, number>) =>
     Array.from(byCurrency.entries())
-      .map(([code, amount]) => `${currencyFormat(amount, code)} (${code})`)
+      .map(([code, amount]) => currencyFormat(amount, code))
       .join(' + ')
 
   return (
@@ -147,10 +147,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="profile">
-            <div className="profile-details"><strong>Mein Konto</strong><span>{userEmail}</span></div>
-            <button className="signout-button" onClick={onSignOut}>Abmelden</button>
-          </div>
+          <button type="button" className="signout-button" onClick={onSignOut}>Abmelden</button>
         </div>
       </aside>
 

@@ -870,7 +870,6 @@
 
   .landing .mockup { max-width: 100%; }
 
-  .landing .hero-visual { display: none; }
 
   .landing .features-copy h2 { font-size: 20px; margin-bottom: 12px; }
   .landing .features-copy > p { font-size: 13.5px; }
@@ -916,4 +915,223 @@
   .landing .landing-footer nav a { font-size: 12px; }
 
   .landing .footer-bottom { font-size: 10.5px; }
+}
+
+
+/* ── Hero-Dashboard-Mockup ─────────────────────────────────────── */
+.landing .hero-browser-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  margin-left: auto;
+  padding: 16px 0 26px;
+}
+.landing .hero-browser-glow {
+  position: absolute;
+  inset: 10% 3% 0;
+  background: radial-gradient(ellipse, #dcd9ff 0, transparent 70%);
+  filter: blur(15px);
+}
+.landing .hero-browser {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #e1e4ee;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 28px 65px #252b3d20, 0 4px 12px #252b3d0c;
+  transform: perspective(1200px) rotateY(-3deg);
+}
+.landing .hero-browser-bar {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+  background: #fbfbfe;
+  border-bottom: 1px solid var(--l-line);
+}
+.landing .hero-browser-bar i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e2e4ec;
+}
+.landing .hero-browser-bar span {
+  width: 42%;
+  height: 17px;
+  margin: auto;
+  border-radius: 6px;
+  background: #f0f1f6;
+  color: #a1a6b5;
+  font-size: 9px;
+  line-height: 17px;
+  text-align: center;
+}
+.landing .hero-appbar {
+  height: 45px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 17px;
+  border-bottom: 1px solid var(--l-line);
+}
+.landing .hero-appbar strong {
+  font-size: 13px;
+  font-weight: 850;
+  letter-spacing: -.3px;
+}
+.landing .hero-appbar strong i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--l-purple);
+}
+.landing .hero-appbar > span {
+  width: 25px;
+  height: 25px;
+  border: 1px solid #d9d5ff;
+  border-radius: 50%;
+  background: #e9e7ff;
+}
+.landing .hero-dashboard {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  min-height: 280px;
+}
+.landing .hero-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 16px 10px;
+  border-right: 1px solid var(--l-line);
+  background: #fbfbfd;
+}
+.landing .hero-sidebar small {
+  margin: 3px 7px 8px;
+  color: #a2a7b5;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.landing .hero-sidebar span {
+  padding: 7px 8px;
+  border-radius: 7px;
+  color: #777f92;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.landing .hero-sidebar span.active {
+  background: var(--l-purple-soft);
+  color: var(--l-purple);
+  font-weight: 800;
+}
+.landing .hero-dashboard-main {
+  min-width: 0;
+  padding: 17px 17px;
+}
+.landing .hero-dashboard-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 13px;
+}
+.landing .hero-dashboard-heading strong { font-size: 14px; }
+.landing .hero-dashboard-heading small { color: #9aa0b0; font-size: 8px; }
+.landing .hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.landing .hero-metrics > div {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--l-line);
+  border-radius: 8px;
+  background: #fff;
+}
+.landing .hero-metrics small {
+  display: block;
+  color: #9298a8;
+  font-size: 7px;
+  white-space: nowrap;
+}
+.landing .hero-metrics strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  letter-spacing: -.4px;
+  white-space: nowrap;
+}
+.landing .hero-metrics em {
+  color: #249b72;
+  font-size: 7px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.landing .hero-invoices {
+  overflow: hidden;
+  border: 1px solid var(--l-line);
+  border-radius: 9px;
+}
+.landing .hero-invoices-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--l-line);
+  font-size: 9px;
+}
+.landing .hero-invoices-heading span { color: var(--l-purple); white-space: nowrap; }
+.landing .hero-invoice-row {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr .8fr .7fr;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 9px;
+  border-bottom: 1px solid #f0f1f5;
+  color: #737b8d;
+  font-size: 7px;
+}
+.landing .hero-invoice-row b { color: #343a4d; font-size: 7.5px; white-space: nowrap; }
+.landing .hero-invoice-row i {
+  justify-self: end;
+  padding: 3px 6px;
+  border-radius: 99px;
+  background: #eaf8f1;
+  color: #249b72;
+  font-size: 7px;
+  font-style: normal;
+  font-weight: 800;
+}
+.landing .hero-invoice-row i.open {
+  background: var(--l-purple-soft);
+  color: var(--l-purple);
+}
+@media (max-width: 700px) {
+  .landing .hero-browser-wrap { max-width: 620px; margin: 0; padding: 5px 0 10px; }
+  .landing .hero-dashboard { grid-template-columns: 94px minmax(0, 1fr); min-height: 245px; }
+  .landing .hero-sidebar { padding: 12px 6px; }
+  .landing .hero-sidebar small { font-size: 6px; margin-left: 4px; }
+  .landing .hero-sidebar span { padding: 7px 5px; font-size: 8px; }
+  .landing .hero-dashboard-main { padding: 13px 10px; }
+  .landing .hero-metrics { gap: 5px; }
+  .landing .hero-metrics > div { padding: 7px; }
+  .landing .hero-metrics strong { font-size: 11px; }
+  .landing .hero-invoice-row { grid-template-columns: 1.2fr .8fr .7fr .65fr; gap: 4px; padding: 7px 6px; font-size: 6px; }
+  .landing .hero-invoice-row b { font-size: 6.5px; }
+  .landing .hero-browser { transform: none; }
+}
+@media (max-width: 380px) {
+  .landing .hero-dashboard { grid-template-columns: 78px minmax(0, 1fr); }
+  .landing .hero-sidebar span { font-size: 7px; padding-left: 4px; }
+  .landing .hero-dashboard-heading small { display: none; }
+  .landing .hero-metrics small { font-size: 6px; }
+  .landing .hero-metrics strong { font-size: 10px; }
+  .landing .hero-invoice-row { grid-template-columns: 1.2fr .75fr .7fr .6fr; gap: 3px; padding: 7px 4px; }
+  .landing .hero-invoice-row b { font-size: 6px; }
+  .landing .hero-invoice-row i { font-size: 6px; padding: 2px 4px; }
 }

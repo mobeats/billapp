@@ -38,45 +38,40 @@ function LandingPage({ onLogin }: LandingPageProps) {
             </div>
           </div>
           <div className="hero-visual">
-            <div className="mockup" role="img" aria-label="Produktmockup: PC-Monitor mit der fiktiven Beispielrechnung in der Billapp-Oberfläche">
-              <div className="mockup-laptop">
-                <div className="mockup-screen">
-                  <div className="mockup-appbar">
-                    <span className="mockup-appbrand"><i className="mockup-dot" aria-hidden="true" />billapp</span>
-                    <span className="mockup-avatar" aria-hidden="true" />
-                  </div>
-                  <div className="mockup-body">
-                    <div className="mockup-side">
-                      <span className="mockup-nav is-active">Übersicht</span>
-                      <span className="mockup-nav">Rechnungen</span>
-                      <span className="mockup-nav">Kunden</span>
-                      <span className="mockup-nav">Firmendaten</span>
+            <div className="hero-browser-wrap" role="img" aria-label="Beispielansicht des Billapp-Dashboards auf einem Computer">
+              <div className="hero-browser-glow" />
+              <div className="hero-browser">
+                <div className="hero-browser-bar">
+                  <i /><i /><i />
+                  <span>app.billapp.de</span>
+                </div>
+                <div className="hero-appbar">
+                  <strong><i />billapp</strong>
+                  <span />
+                </div>
+                <div className="hero-dashboard">
+                  <aside className="hero-sidebar">
+                    <small>ARBEITSBEREICH</small>
+                    <span className="active">▦ &nbsp; Übersicht</span>
+                    <span>▤ &nbsp; Rechnungen</span>
+                    <span>♙ &nbsp; Kunden</span>
+                    <span>⚙ &nbsp; Firmendaten</span>
+                  </aside>
+                  <div className="hero-dashboard-main">
+                    <div className="hero-dashboard-heading">
+                      <strong>Übersicht</strong>
+                      <small>Dein Rechnungsbereich</small>
                     </div>
-                    <div className="mockup-content">
-                      <div className="mockup-content-head">
-                        <span className="mockup-title">Rechnung #2024-0142</span>
-                        <span className="mockup-status mockup-status-paid">
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-                          Bezahlt
-                        </span>
-                      </div>
-                      <div className="mockup-client">
-                        <strong>Muster GmbH</strong>
-                        <span>Musterstraße 12 · 10115 Berlin</span>
-                      </div>
-                      <table className="mockup-table">
-                        <thead>
-                          <tr><th>Leistung</th><th className="num">Menge</th><th className="num">Betrag</th></tr>
-                        </thead>
-                        <tbody>
-                          <tr><td>Beratung</td><td className="num">4 h</td><td className="num">480,00 €</td></tr>
-                          <tr><td>Umsetzung</td><td className="num">1</td><td className="num">768,00 €</td></tr>
-                        </tbody>
-                      </table>
-                      <div className="mockup-total">
-                        <span>Gesamt</span>
-                        <strong>1.248,00 €</strong>
-                      </div>
+                    <div className="hero-metrics">
+                      <div><small>Umsatz gesamt</small><strong>4.392 €</strong><em>↑ Dieser Monat</em></div>
+                      <div><small>Offen</small><strong>2.144 €</strong><small>2 Rechnungen</small></div>
+                      <div><small>Bezahlt</small><strong>8.640 €</strong><small>Alle Zeiten</small></div>
+                    </div>
+                    <div className="hero-invoices">
+                      <div className="hero-invoices-heading"><strong>Letzte Rechnungen</strong><span>Alle anzeigen →</span></div>
+                      <div className="hero-invoice-row"><b>RE-2026-0142</b><span>Muster GmbH</span><b>1.248 €</b><i>Bezahlt</i></div>
+                      <div className="hero-invoice-row"><b>RE-2026-0143</b><span>Muster GmbH</span><b>896 €</b><i className="open">Offen</i></div>
+                      <div className="hero-invoice-row"><b>RE-2026-0144</b><span>Beispiel KG</span><b>1.248 €</b><i className="open">Offen</i></div>
                     </div>
                   </div>
                 </div>

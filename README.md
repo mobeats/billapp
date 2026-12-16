@@ -1,6 +1,6 @@
 # Billapp 2.0
 
-A clean rebuild of Billapp using React, TypeScript, Vite, and Supabase.
+A clean rebuild of Billapp using React, TypeScript, Vite, and Supabase @ www.billapp.de
 
 ## Stack
 

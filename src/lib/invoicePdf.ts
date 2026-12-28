@@ -206,9 +206,10 @@ export async function buildPdf(data: PaperData) {
     drawRunningHeader()
   }
   const startY = y + 18
+  const noteLines = notes ? doc.splitTextToSize(notes, notesWidth) as string[] : []
+  const noteBottom = startY + 18 + Math.max(noteLines.length, 0) * 12
   if (notes) {
     text('HINWEISE', margin, startY, 8, true, [120, 126, 142])
-    const noteLines = doc.splitTextToSize(notes, notesWidth) as string[]
     const noteY = startY + 18
     noteLines.forEach((line, index) => {
       if (noteY + index * 12 > pageHeight - 120) return
@@ -235,7 +236,9 @@ export async function buildPdf(data: PaperData) {
   text(money(total, currency), right - 16, startY + 96, 13, true, [32, 36, 52], 'right')
 
   // Fußbereich: Zahlungsbedingungen, Bankverbindung und Quellenangabe.
-  const footerY = pageHeight - 52
+  // 180 pt unter dem niedrigsten Inhalt, aber nie näher als 52 pt am Seitenrand.
+  const totalsBottom = startY + 112
+  const footerY = Math.min(pageHeight - 52, Math.max(totalsBottom, noteBottom) + 180)
   doc.setDrawColor(214, 219, 230)
   doc.line(margin, footerY - 20, right, footerY - 20)
   text('Zahlungsbedingungen', margin, footerY, 8, true, [120, 126, 142])

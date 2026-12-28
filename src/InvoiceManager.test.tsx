@@ -114,6 +114,18 @@ async function pdfText(data: PaperData): Promise<string> {
   return execFileSync('pdftotext', [PDF_PATH, '-'], { encoding: 'utf8' })
 }
 
+async function pdfBbox(data: PaperData): Promise<string> {
+  const doc = await buildPdf(data)
+  writeFileSync(PDF_PATH, Buffer.from(await doc.output('arraybuffer')))
+  return execFileSync('pdftotext', [PDF_PATH, '-bbox', '-'], { encoding: 'utf8' })
+}
+
+function bboxY(xml: string, word: string): number {
+  const match = xml.match(new RegExp(`yMin="([0-9.]+)"[^>]*>${word}</word>`))
+  if (!match) throw new Error(`PDF-Wort nicht gefunden: ${word}`)
+  return Number(match[1])
+}
+
 function setProfile(db: InvoiceDbMock, overrides: Partial<MockProfile>) {
   db.profile = { ...db.profile, ...overrides }
 }
@@ -532,6 +544,16 @@ describe('PDF: IBAN und Steuerangaben', () => {
     expect(text).toContain('DE123456789')
     expect(text).not.toContain('Billapp 2.0')
     expect(text).not.toContain('CSSGuru')
+  })
+
+  it('rückt die Zahlungsbedingungen nach oben an die Gesamtsumme', async () => {
+    const bbox = await pdfBbox(makePdfData(baseProfile))
+    const totalY = bboxY(bbox, 'Gesamt')
+    const footerY = bboxY(bbox, 'Zahlungsbedingungen')
+
+    expect(footerY - totalY).toBeGreaterThan(80)
+    expect(footerY - totalY).toBeLessThan(220)
+    expect(footerY).toBeLessThan(700)
   })
 
   it('setzt die Firmenadresse in PDF in Straße und PLZ/Ort', async () => {

@@ -20,7 +20,7 @@ type NavigationIconName = 'overview' | 'receipt' | 'users' | 'package' | 'buildi
 function NavigationIcon({ name }: { name: NavigationIconName }) {
   const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" {...common}>
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" style={{ transform: "translateY(2px)" }} {...common}>
       {name === 'overview' && <><rect x="3.5" y="3.5" width="7" height="7" rx="1" /><rect x="13.5" y="3.5" width="7" height="7" rx="1" /><rect x="3.5" y="13.5" width="7" height="7" rx="1" /><rect x="13.5" y="13.5" width="7" height="7" rx="1" /></>}
       {name === 'receipt' && <><path d="M6 3.5h12v17l-2.5-1.7-3.5 1.7-3.5-1.7L6 20.5z" /><path d="M9 8h6M9 12h6M9 16h3" /></>}
       {name === 'users' && <><path d="M16 20v-1.5a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4V20" /><circle cx="10" cy="7.5" r="3.5" /><path d="M16 4.3a3.5 3.5 0 0 1 0 6.7M20 20v-1.5a4 4 0 0 0-2.8-3.8" /></>}

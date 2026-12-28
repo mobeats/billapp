@@ -10,9 +10,13 @@
  *   2. Rechnungsdaten + Positionen korrekt geladen
  *   3. Zurück zur Übersicht
  *   4. Bearbeiten und Löschen funktionieren weiterhin
- *   5. Tabellenzeile: nur „Bearbeiten" und „Löschen"
+ *   5. Tabellenzeile: nur „Bearbeiten“ und „Löschen“
  *   6. Fehler beim Laden einer Rechnung wird verständlich angezeigt
  *   7. Rechnung mit Positionen / ohne Positionen
+ *   8. Dashboard: Klick auf die Rechnungsnummer öffnet dieselbe Detailansicht
+ *   9. Dashboard: „Alle Rechnungen“ / „Neue Rechnung“ räumen den eingebetteten
+ *      Öffnungszustand auf (Liste bzw. Formular statt altem Detail)
+ *   10. Detail ohne Status-Actions; Statusänderung nur im Bearbeiten-Formular
  *
  * Hinweis: Ladeanzeige und Tabelle sind in der Übersicht absichtlich parallel
  * sichtbar (Zähler im Footer). Daher wird der Ladezustand über die eine
@@ -20,19 +24,107 @@
  * werden geladen" inklusive Footer.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { execFileSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createElement } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import InvoiceManager from './InvoiceManager'
-import { InvoiceDbMock, defaultData, type MockInvoice, type MockItem } from './test/mockSupabase'
+import { buildPdf, type Invoice, type Line, type PaperData, type Profile } from './lib/invoicePdf'
+import Dashboard from './Dashboard'
+import { InvoiceDbMock, defaultData, type MockInvoice, type MockItem, type MockProfile } from './test/mockSupabase'
 
 const USER_ID = 'user-1'
 
 function renderManager(db: InvoiceDbMock) {
   const supabase = { from: (table: string) => db.from(table) } as unknown as SupabaseClient
   return render(createElement(InvoiceManager, { userId: USER_ID, supabase, onBack: vi.fn() }))
+}
+
+function renderDashboard(db: InvoiceDbMock) {
+  const supabase = { from: (table: string) => db.from(table) } as unknown as SupabaseClient
+  return render(createElement(Dashboard, {
+    userEmail: 'test@muster.de',
+    userId: USER_ID,
+    supabase,
+    onSignOut: vi.fn(),
+  }))
+}
+
+const PDF_PATH = '/tmp/billapp-pdf-test.pdf'
+const baseProfile: Profile = {
+  company_name: 'Muster GmbH',
+  name: 'Muster GmbH',
+  seller_address: 'Weg 1, 12345 Musterstadt',
+  email: 'rechnung@muster.de',
+  phone: '+49 30 0000000',
+  tax_number: '12/345/67890',
+  vat_id: 'DE123456789',
+  iban: 'DE00 1000 0000 0000 0000 00',
+  tax_rate: 19,
+  tax_mode: 'standard',
+  currency: 'EUR',
+  payment_terms: '14 Tage',
+}
+
+function makePdfData(profile: Profile, overrides: Partial<Profile> = {}): PaperData {
+  const merged = { ...profile, ...overrides }
+  const invoice: Invoice = {
+    id: 'inv-pdf',
+    number: 'RE-2026-0100',
+    customer: 'Kunde Test',
+    customer_id: null,
+    customer_address: 'Testweg 1 / 10115 Berlin',
+    client_email: 'kunde@beispiel.de',
+    date: '2026-05-01',
+    due_date: '2026-05-15',
+    gross: 119,
+    status: 'sent',
+    currency: 'EUR',
+    notes: null,
+    net: 100,
+    vat_amount: 19,
+    subtotal: 100,
+    tax_rate: 19,
+    total: 119,
+  }
+  const lines: Line[] = [
+    { id: 'item-pdf', description: 'Testposition', quantity: 1, unit_price: 100, line_net: 100 },
+  ]
+  return {
+    invoice,
+    profile: merged,
+    customerName: 'Kunde Test',
+    customerAddress: 'Testweg 1 / 10115 Berlin',
+    customerEmail: 'kunde@beispiel.de',
+    lines,
+    taxRate: 19,
+    subtotal: 100,
+    taxAmount: 19,
+    total: 119,
+    notes: '',
+  }
+}
+
+async function pdfText(data: PaperData): Promise<string> {
+  const doc = await buildPdf(data)
+  writeFileSync(PDF_PATH, Buffer.from(await doc.output('arraybuffer')))
+  return execFileSync('pdftotext', [PDF_PATH, '-'], { encoding: 'utf8' })
+}
+
+function setProfile(db: InvoiceDbMock, overrides: Partial<MockProfile>) {
+  db.profile = { ...db.profile, ...overrides }
+}
+
+async function openFirstInvoice(db: InvoiceDbMock) {
+  const user = userEvent.setup()
+  const view = renderManager(db)
+  await expectListLoaded()
+  await user.click(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' }))
+  await waitFor(() => expect(screen.getByText('Musterstraße 1 / 12345 Musterstadt')).toBeInTheDocument())
+  return { user, container: view.container }
 }
 
 /** Wartet auf geladene Übersicht (keine Ladeanzeige, keine Fehlermeldung). */
@@ -77,8 +169,15 @@ describe('Rechnungsübersicht', () => {
     expect(screen.getByText('20,00 €')).toBeInTheDocument()
     expect(screen.getAllByText('200,00 €').length).toBeGreaterThan(0)
     expect(screen.getByText('Gesamt')).toBeInTheDocument()
-    expect(screen.getByText(/Rechnungsnummer: RE-2026-0001/)).toBeInTheDocument()
+    expect(screen.getByText('RE-2026-0001')).toBeInTheDocument()
+    expect(screen.getByText('Rechnungsdatum')).toBeInTheDocument()
+    expect(screen.getByText('Fällig am')).toBeInTheDocument()
+    expect(screen.getByText('Zahlungsbedingungen')).toBeInTheDocument()
+    expect(screen.getByText(/IBAN:/)).toBeInTheDocument()
     expect(screen.queryByText(/Rechnung wird geladen/)).toBeNull()
+    // In der Detailansicht gibt es keine schnelle Status-Aktion mehr
+    expect(screen.queryByText(/Zahlungsstatus ändern/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Als bezahlt markieren' })).toBeNull()
     // Zurück in die Übersicht
     await user.click(screen.getByRole('button', { name: '← Zurück' }))
     expect(await screen.findByRole('heading', { name: 'Rechnungen' })).toBeInTheDocument()
@@ -91,12 +190,16 @@ describe('Rechnungsübersicht', () => {
 
     await user.click(screen.getByRole('link', { name: 'Rechnung RE-2026-0002 öffnen' }))
 
-    await waitFor(() => expect(screen.getByText('RECHNUNG')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Kunde Zwei')).toBeInTheDocument())
     expect(screen.getByText('Kunde Zwei')).toBeInTheDocument()
     expect(screen.getByText('Beispielweg 5 / 54321 Beispielstadt')).toBeInTheDocument()
     expect(screen.getByText('Beratung')).toBeInTheDocument()
     expect(screen.getAllByText('50,00 €').length).toBeGreaterThan(0)
     expect(screen.getByText('Umsatzsteuer (19%)')).toBeInTheDocument()
+    expect(screen.getByText('Rechnungsdatum')).toBeInTheDocument()
+    expect(screen.getByText('Fällig am')).toBeInTheDocument()
+    expect(screen.getByText('Zahlungsbedingungen')).toBeInTheDocument()
+    expect(screen.getByText(/IBAN:/)).toBeInTheDocument()
   })
 
   it('2c. Rechnung ohne Positionen zeigt klar, dass keine existieren', async () => {
@@ -212,5 +315,264 @@ describe('Rechnungsübersicht', () => {
     expect(alert).toHaveTextContent(/konnte nicht geladen werden/i)
     expect(screen.queryByRole('heading', { name: 'RECHNUNG' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0002 öffnen' })).toBeInTheDocument()
+  })
+})
+
+describe('Dashboard: Rechnungsnummer öffnet die Rechnungsansicht', () => {
+  it('1. Klick auf die Nummer in der Übersicht zeigt Detail; Status nur im Bearbeiten-Formular', async () => {
+    const user = userEvent.setup()
+    const data = defaultData()
+    const db = new InvoiceDbMock(data.invoices as MockInvoice[], data.items as MockItem[])
+    renderDashboard(db)
+
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' })).toBeInTheDocument())
+    expect(screen.getByText('Letzte Rechnungen')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' }))
+
+    // Dieselbe Detailansicht wie auf der Rechnungs-Seite (openView): Adresse,
+    // Positionen, Gesamtbetrag und PDF – aber ohne schnelle Status-Actions.
+    expect(await screen.findByText('Musterstraße 1 / 12345 Musterstadt')).toBeInTheDocument()
+    expect(screen.getByText('Webentwicklung')).toBeInTheDocument()
+    expect(screen.getByText('RE-2026-0001')).toBeInTheDocument()
+    expect(screen.getByText('Rechnungsdatum')).toBeInTheDocument()
+    expect(screen.getByText('Fällig am')).toBeInTheDocument()
+    expect(screen.getByText('Zahlungsbedingungen')).toBeInTheDocument()
+    expect(screen.getByText(/IBAN:/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toBeInTheDocument()
+    expect(screen.queryByText(/Zahlungsstatus ändern/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Als bezahlt markieren' })).toBeNull()
+    expect(screen.queryByText('Letzte Rechnungen')).toBeNull()
+
+    // Statusänderung ist im Bearbeiten-Formular verfügbar und wird gespeichert
+    await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    expect(await screen.findByRole('heading', { name: /Rechnung bearbeiten · RE-2026-0001/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('Status')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Status'), 'paid')
+    // happy-dom stellt die implizite Submit-Website über den Button-Klick nicht bereit;
+    // das Formular direkt absenden, damit updateInvoice + openView getestet werden.
+    fireEvent.submit(screen.getByRole('button', { name: 'Änderungen speichern' }).closest('form')!)
+
+    // Wartet auf die echte Detailansicht (nicht auf das noch sichtbare Formular)
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Änderungen speichern' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toBeInTheDocument()
+    })
+    expect(screen.getByText('Bezahlt')).toBeInTheDocument()
+    expect(screen.queryByText(/Zahlungsstatus ändern/)).toBeNull()
+
+    // Zurück in die Liste; der neue Status ist auch dort sichtbar
+    await user.click(screen.getByRole('button', { name: '← Zurück' }))
+    expect(await screen.findByRole('heading', { name: 'Rechnungen' })).toBeInTheDocument()
+    const firstRow = screen.getAllByRole('row')[1] as HTMLElement
+    expect(within(firstRow).getByText('Bezahlt')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' })).toBeInTheDocument()
+  })
+
+  it('2. „Alle Rechnungen“ und „Neue Rechnung“ räumen den eingebetteten Öffnungszustand zurück', async () => {
+    const user = userEvent.setup()
+    const data = defaultData()
+    const db = new InvoiceDbMock(data.invoices as MockInvoice[], data.items as MockItem[])
+    renderDashboard(db)
+
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' })).toBeInTheDocument())
+
+    // Detail über die Übersicht öffnen und über die Seitenleiste zur Übersicht zurück
+    await user.click(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' }))
+    expect(await screen.findByText('Musterstraße 1 / 12345 Musterstadt')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Übersicht' }))
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' })).toBeInTheDocument())
+
+    // „Alle Rechnungen“ zeigt die Liste, nicht das alte Detail
+    await user.click(screen.getByRole('button', { name: /Alle Rechnungen/ }))
+    expect(await screen.findByRole('heading', { name: 'Rechnungen' })).toBeInTheDocument()
+    expect(screen.queryByText('Musterstraße 1 / 12345 Musterstadt')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' })).toBeInTheDocument()
+
+    // „Neue Rechnung“ öffnet das Formular, nicht ein Detail
+    await user.click(screen.getByRole('button', { name: 'Übersicht' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Neue Rechnung/ })).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /Neue Rechnung/ }))
+    expect(await screen.findByRole('heading', { name: 'Neue Rechnung' })).toBeInTheDocument()
+    expect(screen.queryByText('Musterstraße 1 / 12345 Musterstadt')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' })).toBeNull()
+  })
+
+  it('3. Sidebar "Rechnungen" wechselt aus der Detailansicht zurück in die Liste', async () => {
+    const user = userEvent.setup()
+    const data = defaultData()
+    const db = new InvoiceDbMock(data.invoices as MockInvoice[], data.items as MockItem[])
+    renderDashboard(db)
+
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' })).toBeInTheDocument())
+    await user.click(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' }))
+    expect(await screen.findByText('Musterstraße 1 / 12345 Musterstadt')).toBeInTheDocument()
+
+    // Aus der Detailansicht über die Seitenleiste zur Rechnungs-Liste
+    await user.click(screen.getByRole('button', { name: 'Rechnungen' }))
+    expect(await screen.findByRole('heading', { name: 'Rechnungen' })).toBeInTheDocument()
+    expect(screen.queryByText('Musterstraße 1 / 12345 Musterstadt')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' })).toBeInTheDocument()
+  })
+})
+
+describe('Rechnungsdetail: IBAN und Steuerangaben', () => {
+  let db: InvoiceDbMock
+
+  beforeEach(() => {
+    const data = defaultData()
+    db = new InvoiceDbMock(data.invoices as MockInvoice[], data.items as MockItem[])
+  })
+
+  it('zeigt vorhandene IBAN und Steuerangaben', async () => {
+    const { container } = await openFirstInvoice(db)
+
+    expect(screen.getByText('Steuerangaben')).toBeInTheDocument()
+    const taxBlock = container.querySelector('.invoice-paper-footer-company')
+    expect(taxBlock).not.toBeNull()
+    expect(taxBlock).toHaveTextContent('Steuernummer: 12/345/67890')
+    expect(taxBlock).toHaveTextContent('USt-IdNr.: DE123456789')
+    expect(screen.getByText(/IBAN: DE00 1000 0000 0000 0000 00/)).toBeInTheDocument()
+
+    const footer = container.querySelector('.invoice-paper-footer')
+    expect(footer).not.toBeNull()
+    expect(footer).not.toHaveTextContent('Billapp 2.0')
+    expect(footer?.className).not.toContain('invoice-paper-footer--single')
+  })
+
+  it('blendet den IBAN-Bereich aus, wenn keine IBAN hinterlegt ist', async () => {
+    setProfile(db, { iban: null })
+    const { container } = await openFirstInvoice(db)
+
+    expect(container.querySelector('.invoice-paper-iban')).toBeNull()
+    expect(screen.queryByText(/IBAN:/)).toBeNull()
+    expect(screen.getByText('Zahlungsbedingungen')).toBeInTheDocument()
+    expect(screen.getByText('Steuerangaben')).toBeInTheDocument()
+  })
+
+  it('blendet den Bereich Steuerangaben aus, wenn keine Steuerangaben hinterlegt sind', async () => {
+    setProfile(db, { tax_number: null, vat_id: null })
+    const { container } = await openFirstInvoice(db)
+
+    expect(container.querySelector('.invoice-paper-footer-company')).toBeNull()
+    expect(screen.queryByText('Steuerangaben')).toBeNull()
+    expect(screen.queryByText(/Steuernummer:/)).toBeNull()
+    expect(screen.queryByText(/USt-IdNr:/)).toBeNull()
+    expect(screen.getByText(/IBAN:/)).toBeInTheDocument()
+    expect(container.querySelector('.invoice-paper-footer')?.className).toContain('invoice-paper-footer--single')
+  })
+
+  it('blendet IBAN und Steuerangaben gemeinsam aus, wenn beide fehlen', async () => {
+    setProfile(db, { iban: null, tax_number: null, vat_id: null })
+    const { container } = await openFirstInvoice(db)
+
+    expect(container.querySelector('.invoice-paper-iban')).toBeNull()
+    expect(container.querySelector('.invoice-paper-footer-company')).toBeNull()
+    expect(screen.queryByText(/IBAN:/)).toBeNull()
+    expect(screen.queryByText('Steuerangaben')).toBeNull()
+    expect(screen.queryByText(/Steuernummer:/)).toBeNull()
+    expect(screen.queryByText(/USt-IdNr:/)).toBeNull()
+    expect(screen.getByText('Zahlungsbedingungen')).toBeInTheDocument()
+  })
+
+  it('entfernt CSSGuru und Billapp 2.0 aus der Fußzeile', async () => {
+    setProfile(db, { company_name: 'CSSGuru', name: 'CSSGuru' })
+    const { container } = await openFirstInvoice(db)
+
+    const footer = container.querySelector('.invoice-paper-footer')
+    expect(footer).not.toBeNull()
+    expect(footer).not.toHaveTextContent('CSSGuru')
+    expect(footer).not.toHaveTextContent('Billapp 2.0')
+    // Der Firmenname bleibt in der Rechnung im Kopfbereich sichtbar.
+    expect(screen.getByText('CSSGuru')).toBeInTheDocument()
+  })
+})
+
+describe('Rechnungsdetail: Firmenadresse', () => {
+  let db: InvoiceDbMock
+
+  beforeEach(() => {
+    const data = defaultData()
+    db = new InvoiceDbMock(data.invoices as MockInvoice[], data.items as MockItem[])
+  })
+
+  it('zeigt die Firmenadresse ohne Komma als Straße und PLZ/Ort', async () => {
+    setProfile(db, { company_name: 'CSSGuru', name: 'CSSGuru', seller_address: 'Berliner Tor 123 10035 Berlin' })
+    const { container } = await openFirstInvoice(db)
+
+    const company = container.querySelector('.invoice-paper-company')
+    expect(company).not.toBeNull()
+    expect(within(company as HTMLElement).getByText('CSSGuru')).toBeInTheDocument()
+    expect(within(company as HTMLElement).getByText('Berliner Tor 123')).toBeInTheDocument()
+    expect(within(company as HTMLElement).getByText('10035 Berlin')).toBeInTheDocument()
+  })
+
+  it('zeigt die Firmenadresse mit Komma als Straße und PLZ/Ort', async () => {
+    setProfile(db, { seller_address: 'Berliner Tor 123, 10035 Berlin' })
+    const { container } = await openFirstInvoice(db)
+
+    const company = container.querySelector('.invoice-paper-company')
+    expect(company).not.toBeNull()
+    expect(within(company as HTMLElement).getByText('Berliner Tor 123')).toBeInTheDocument()
+    expect(within(company as HTMLElement).getByText('10035 Berlin')).toBeInTheDocument()
+  })
+})
+
+describe('PDF: IBAN und Steuerangaben', () => {
+  it('schreibt vorhandene IBAN und Steuerangaben', async () => {
+    const text = await pdfText(makePdfData(baseProfile))
+
+    expect(text).toContain('IBAN:')
+    expect(text).toContain('DE00 1000 0000 0000 0000 00')
+    expect(text).toContain('Bankverbindung')
+    expect(text).toContain('Steuernummer')
+    expect(text).toContain('12/345/67890')
+    expect(text).toContain('USt-IdNr')
+    expect(text).toContain('DE123456789')
+    expect(text).not.toContain('Billapp 2.0')
+    expect(text).not.toContain('CSSGuru')
+  })
+
+  it('setzt die Firmenadresse in PDF in Straße und PLZ/Ort', async () => {
+    const text = await pdfText(makePdfData(baseProfile, {
+      company_name: 'CSSGuru',
+      name: 'CSSGuru',
+      seller_address: 'Berliner Tor 123 10035 Berlin',
+    }))
+    const lines = text.split(/\r?\n/).map(line => line.trim())
+
+    expect(lines).toContain('CSSGuru')
+    expect(lines).toContain('Berliner Tor 123')
+    expect(lines).toContain('10035 Berlin')
+  })
+
+  it('blendet fehlende IBAN und Steuerangaben im PDF aus', async () => {
+    const text = await pdfText(makePdfData(baseProfile, { iban: null, tax_number: null, vat_id: null }))
+
+    expect(text).not.toContain('IBAN:')
+    expect(text).not.toContain('Bankverbindung')
+    expect(text).not.toContain('Steuernummer')
+    expect(text).not.toContain('USt-IdNr')
+    expect(text).not.toContain('Billapp 2.0')
+    expect(text).toContain('Zahlungsbedingungen')
+  })
+
+  it('zeigt IBAN ohne Steuerangaben im PDF', async () => {
+    const text = await pdfText(makePdfData(baseProfile, { tax_number: null, vat_id: null }))
+
+    expect(text).toContain('IBAN:')
+    expect(text).toContain('Bankverbindung')
+    expect(text).not.toContain('Steuernummer')
+    expect(text).not.toContain('USt-IdNr')
+  })
+
+  it('zeigt Steuerangaben ohne IBAN im PDF', async () => {
+    const text = await pdfText(makePdfData(baseProfile, { iban: null }))
+
+    expect(text).toContain('Steuernummer')
+    expect(text).toContain('USt-IdNr')
+    expect(text).not.toContain('IBAN:')
+    expect(text).not.toContain('Bankverbindung')
   })
 })

@@ -1,188 +1,29 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { jsPDF, type jsPDF as JsPDF } from 'jspdf'
+import { buildPdf, fmtDate, statusClass, statusLabel, type Invoice, type InvoiceStatus, type Line, type PaperData, type Profile } from './lib/invoicePdf'
+import { addressLines } from './lib/address'
 import { money as formatMoney } from './lib/currencies'
 
-export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue'
-
-type Props = { userId: string; supabase: SupabaseClient; startNew?: boolean; onBack: () => void }
+type Props = {
+  userId: string
+  supabase: SupabaseClient
+  startNew?: boolean
+  onBack: () => void
+  /** Rechnung, die beim Mount geöffnet werden soll (z. B. von der Übersicht). */
+  initialInvoiceId?: string
+  /** Rückmeldung, dass die Übergebene Rechnung verarbeitet wurde (Zustand aufruferseitig aufräumen). */
+  onInitialInvoiceHandled?: (invoiceId: string) => void
+}
 type Customer = { id: string; name: string; address: string | null; email: string | null; phone: string | null }
-type Profile = {
-  company_name: string | null; name: string | null; seller_address: string | null; email: string | null; phone: string | null
-  tax_number: string | null; vat_id: string | null; iban: string | null; tax_rate: number
-  tax_mode: 'standard' | 'small_business' | 'tax_exempt'; currency: string; payment_terms: string | null
-}
-type Line = { id?: string; description: string; quantity: number; unit_price: number; line_net: number }
-type Invoice = {
-  id: string; number: string; customer: string; customer_id?: string | null; customer_address: string | null
-  client_email?: string | null; date: string; due_date: string | null; gross: number; status: InvoiceStatus
-  currency: string; notes?: string | null; net?: number | null; vat_amount?: number | null; subtotal?: number | null
-  tax_rate?: number | null; total?: number | null
-}
-type PaperData = {
-  invoice: Invoice; profile: Profile | null; customerName: string; customerAddress: string; customerEmail: string
-  lines: Line[]; taxRate: number; subtotal: number; taxAmount: number; total: number; notes: string
-}
 
 const today = () => new Date().toISOString().slice(0, 10)
 const money = (value: number, currency = 'EUR') => formatMoney(value, currency)
 const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100
 
-// Ein eingebetteter TrueType-Font (DejaVu Sans) ist Pflicht, damit Nicht-Latin-1
-// Zeichen wie 'zł', 'Kč' und '€' im PDF korrekt erscheinen (Standard-Helvetica
-// setzt sie auf Code-Fehler oder lässt '€' weg).
-const FONT_FILE = 'DejaVuSans.ttf'
-let fontData: Promise<string> | null = null
-
-function fontBase64(): Promise<string> {
-  if (!fontData) {
-    fontData = (async () => {
-      const response = await fetch(`/fonts/${FONT_FILE}`)
-      if (!response.ok) throw new Error(`Font konnte nicht geladen werden (HTTP ${response.status})`)
-      const bytes = new Uint8Array(await response.arrayBuffer())
-      return Buffer.from(bytes).toString('base64')
-    })()
-  }
-  return fontData
-}
-
-/**
- * Registriert den TTF-Font in einem jsPDF-Dokument. addFont ist dokument-spezifisch,
- * daher pro Dokument aufrufen; die (umgewandelten) Bytes werden nur einmal gecacht.
- */
-async function registerPdfFont(doc: JsPDF) {
-  const base64 = await fontBase64()
-  doc.addFileToVFS(FONT_FILE, base64)
-  doc.addFont(FONT_FILE, 'DejaVu', 'normal')
-  doc.setFont('DejaVu', 'normal')
-}
-const fmtDate = (value?: string | null) => {
-  if (!value) return '—'
-  const parsed = new Date(value.length === 10 ? `${value}T00:00:00` : value)
-  return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat('de-DE').format(parsed)
-}
-
-const STATUS_LABEL: Record<InvoiceStatus, string> = { draft: 'Entwurf', sent: 'Gesendet', paid: 'Bezahlt', overdue: 'Überfällig' }
-const STATUS_CLASS: Record<InvoiceStatus, string> = { draft: 'status-draft', sent: 'status-sent', paid: 'status-paid', overdue: 'status-overdue' }
-const statusLabel = (status: string) => STATUS_LABEL[(status as InvoiceStatus)] ?? 'Offen'
-const statusClass = (status: string) => STATUS_CLASS[(status as InvoiceStatus)] ?? 'status-open'
-
 // Rechnungsnummer in der Übersicht ist der Öffnen-Auslöser: Sie öffnet die vollständige
 // Rechnungsansicht (mit Positionen). Das eigentliche Öffnen geschieht in openView().
 
-// Erzeugt ein PDF der fertigen Rechnung. Blöcke werden seitenweise fortgesetzt,
-// sodass viele Positionen nie abgeschnitten werden.
-async function buildPdf(data: PaperData) {
-  const { invoice, profile, customerName, customerAddress, customerEmail, lines, subtotal, taxAmount, total, notes } = data
-  const currency = data.invoice.currency || 'EUR'
-  const doc = new jsPDF({ unit: 'pt', format: 'a4' })
-  const pageHeight = doc.internal.pageSize.getHeight()
-  const margin = 40
-  const right = doc.internal.pageSize.getWidth() - margin
-  let y = 46
-  await registerPdfFont(doc)
-
-  const setFont = (size: number, bold = false) => { doc.setFont('DejaVu', bold ? 'bold' : 'normal'); doc.setFontSize(size) }
-  const print = (text: string, x: number, yy: number, size = 10, bold = false, color: [number, number, number] = [40, 45, 60]) => {
-    setFont(size, bold); doc.setTextColor(color[0], color[1], color[2]); doc.text(text, x, yy)
-  }
-  const needSpace = (height: number) => { if (y + height > pageHeight - 40) { doc.addPage(); y = 46 } }
-
-  // Kopfzeile
-  print(profile?.company_name || profile?.name || 'Absender', margin, y, 18, true, [30, 34, 48])
-  setFont(9); doc.setTextColor(90, 96, 112)
-  ;[
-    profile?.seller_address,
-    [profile?.email, profile?.phone].filter(Boolean).join(' · '),
-    profile?.tax_number ? `Steuernummer: ${profile.tax_number}` : '',
-    profile?.vat_id ? `USt-IdNr.: ${profile.vat_id}` : '',
-  ].filter(Boolean).forEach((line, index) => doc.text(line as string, margin, y + 20 + index * 13))
-
-  print('RECHNUNG', right, y, 20, true, [81, 75, 192])
-  setFont(10); doc.setTextColor(60, 66, 84)
-  doc.text(`Rechnungsnummer: ${invoice.number}`, right, y + 20, { align: 'right' })
-  doc.text(`Rechnungsdatum: ${fmtDate(invoice.date)}`, right, y + 34, { align: 'right' })
-  doc.text(`Fällig am: ${fmtDate(invoice.due_date)}`, right, y + 48, { align: 'right' })
-
-  y = 168
-  setFont(9, true); doc.setTextColor(110, 116, 134)
-  doc.text('RECHNUNGSEEMPFÄNGER', margin, y)
-  setFont(11); doc.setTextColor(40, 45, 60)
-  doc.text(customerName, margin, y + 16)
-  doc.setFont('helvetica', 'normal')
-  const addressLines = (customerAddress || '').split('\n').filter(Boolean)
-  addressLines.forEach((line, index) => doc.text(line, margin, y + 30 + index * 13))
-  if (customerEmail) {
-    const emailY = y + 30 + Math.max(addressLines.length, 1) * 13 + 4
-    doc.setFontSize(9); doc.text(customerEmail, margin, emailY)
-  }
-
-  y = Math.max(y + 115, 250)
-  // Tabelle
-  const colDesc = margin
-  const colQty = margin + 220
-  const colPrice = right - 165
-  const colAmount = right - 70
-  setFont(9, true); doc.setTextColor(110, 116, 134)
-  doc.text('BESCHREIBUNG', colDesc, y)
-  doc.text('MENGE', colQty, y, { align: 'right' })
-  doc.text('EINZELPREIS', colPrice, y, { align: 'right' })
-  doc.text('BETRAG', colAmount, y, { align: 'right' })
-  doc.setDrawColor(210, 214, 225); doc.setLineWidth(0.8)
-  doc.line(margin, y + 6, right, y + 6)
-  y += 24
-
-  setFont(10); doc.setTextColor(40, 45, 60)
-  lines.forEach(line => {
-    const amount = line.line_net ?? round(line.quantity * line.unit_price)
-    const descriptionLines = doc.splitTextToSize(line.description || '—', colQty - colDesc - 10) as string[]
-    const rowHeight = Math.max(20, descriptionLines.length * 14 + 12)
-    needSpace(rowHeight + 16)
-    descriptionLines.forEach((part, index) => doc.text(part, colDesc, y + 14 + index * 14))
-    doc.text(String(line.quantity), colQty, y + 14, { align: 'right' })
-    doc.text(money(line.unit_price, currency), colPrice, y + 14, { align: 'right' })
-    doc.text(money(amount, currency), colAmount, y + 14, { align: 'right' })
-    doc.setDrawColor(235, 238, 244)
-    doc.line(margin, y + rowHeight, right, y + rowHeight)
-    y += rowHeight + 8
-  })
-
-  // Zusammenfassung
-  y += 10
-  const summaryWidth = 240
-  const summaryX = right - summaryWidth
-  setFont(10); doc.setTextColor(40, 45, 60)
-  doc.text('Netto', summaryX, y)
-  doc.text(money(subtotal, currency), right, y, { align: 'right' })
-  y += 16
-  doc.text(`Umsatzsteuer (${data.taxRate}%)`, summaryX, y)
-  doc.text(money(taxAmount, currency), right, y, { align: 'right' })
-  y += 22
-  doc.setDrawColor(40, 45, 60); doc.setLineWidth(1)
-  doc.line(summaryX, y, right, y)
-  y += 18
-  setFont(12, true)
-  doc.text('Gesamt', summaryX, y)
-  doc.text(money(total, currency), right, y, { align: 'right' })
-
-  y = Math.max(y + 45, pageHeight - 175)
-  if (notes) {
-    setFont(9); doc.setTextColor(90, 96, 112)
-    const noteLines = doc.splitTextToSize(notes, doc.internal.pageSize.getWidth() - margin * 2) as string[]
-    noteLines.forEach((line, index) => { if (y + index * 13 > pageHeight - 60) return; doc.text(line, margin, y + index * 13) })
-    y += noteLines.length * 13 + 20
-  }
-
-  const footerY = pageHeight - 46
-  setFont(8); doc.setTextColor(110, 116, 134)
-  const footerText = [profile?.iban ? `IBAN: ${profile.iban}` : '', profile?.tax_number ? `Steuernummer: ${profile.tax_number}` : '', profile?.vat_id ? `USt-IdNr.: ${profile.vat_id}` : '']
-    .filter(Boolean).join('   ·   ')
-  if (footerText) doc.text(footerText, margin, footerY)
-
-  return doc
-}
-
-function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
+function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInvoiceId, onInitialInvoiceHandled }: Props) {
   const [mode, setMode] = useState<'list' | 'form' | 'view'>(startNew ? 'form' : 'list')
   const [profile, setProfile] = useState<Profile | null>(null)
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -206,7 +47,7 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
   const [viewInvoice, setViewInvoice] = useState<PaperData | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null)
+  const handledInitialInvoiceRef = useRef<string | null>(null)
 
   const listQuery = () => supabase.from('invoices')
     .select('id,number,customer,date,due_date,gross,status,currency')
@@ -238,6 +79,30 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
     // loadData nutzt keine abhängigen State-Werte; nur userId/supabase ändern das Datenpaket.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, supabase])
+
+  // Übergebene Rechnung (z. B. Klick auf die Nummer auf der Übersicht) über die
+  // bestehende Detail-Logik öffnen und den Aufrufer freigeben. Der Ref verhindert,
+  // dass die Öffnung bei späteren State-Updates wiederholt wird.
+  useEffect(() => {
+    if (!initialInvoiceId) return
+    if (loading) return
+    if (handledInitialInvoiceRef.current === initialInvoiceId) return
+
+    const invoice = invoices.find(item => item.id === initialInvoiceId)
+    if (!invoice) {
+      handledInitialInvoiceRef.current = initialInvoiceId
+      // Eine fehlgeschlagene Liste hat die ehrlichere Fehlermeldung; diese nicht überschreiben.
+      if (!error) setError('Die gewählte Rechnung konnte nicht geladen werden. Bitte lade die Liste neu.')
+      onInitialInvoiceHandled?.(initialInvoiceId)
+      return
+    }
+
+    handledInitialInvoiceRef.current = initialInvoiceId
+    void openView(invoice)
+    onInitialInvoiceHandled?.(initialInvoiceId)
+    // openView ist pro Render neu erzeugt; das Öffnen ist über den Ref abgesichert.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialInvoiceId, loading, invoices, error, onInitialInvoiceHandled])
 
   const currency = profile?.currency || 'EUR'
   const subtotal = useMemo(() => round(lines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity)) * Math.max(0, Number(line.unit_price)), 0)), [lines])
@@ -434,21 +299,6 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
     setSuccess(`Rechnung ${invoice.number} wurde gelöscht.`)
   }
 
-  async function setStatus(invoice: Invoice, status: InvoiceStatus) {
-    setUpdatingStatusId(invoice.id); setError(''); setSuccess('')
-    const { data, error: updateError } = await supabase.from('invoices')
-      .update({ status }).eq('id', invoice.id).eq('user_id', userId).select('id,status')
-    if (updateError || !data || data.length === 0) {
-      setError('Status konnte nicht geändert werden: ' + (updateError?.message ?? 'nicht gefunden'))
-      setUpdatingStatusId(null); return
-    }
-    const nextStatus = (data[0]?.status as InvoiceStatus) ?? status
-    setInvoices(current => current.map(row => row.id === invoice.id ? { ...row, status: nextStatus } : row))
-    if (viewInvoice?.invoice.id === invoice.id) setViewInvoice({ ...viewInvoice, invoice: { ...viewInvoice.invoice, status: nextStatus } })
-    setUpdatingStatusId(null)
-    setSuccess(`Rechnung ${invoice.number} wurde auf ${statusLabel(nextStatus)} geändert.`)
-  }
-
   async function downloadPdf() {
     if (!viewInvoice) return
     setBusy(true); setError('')
@@ -465,11 +315,11 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
   if (mode === 'view' && viewInvoice) {
     const v = viewInvoice
     return (
-      <section className="invoice-manager content-card">
+      <section className="invoice-manager content-card invoice-detail">
         <div className="view-toolbar">
           <button className="secondary-button" onClick={() => { setMode('list'); setViewInvoice(null) }}>← Zurück</button>
           <div className="view-actions">
-            <button type="button" className="action-button" onClick={() => { setMode('form'); setEditingInvoice(v.invoice) }}>
+            <button type="button" className="action-button" onClick={() => void openEdit(v.invoice)}>
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
               Bearbeiten
             </button>
@@ -482,15 +332,6 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
         </div>
         {error && <p className="settings-message error">{error}</p>}
         {success && <p className="settings-message success">{success}</p>}
-        {v.invoice.status !== 'paid' && (
-          <div className="status-actions">
-            <span>Zahlungsstatus ändern:</span>
-            <button className="secondary-button" disabled={updatingStatusId === v.invoice.id} onClick={() => void setStatus(v.invoice, 'sent')}>Als gesendet markieren</button>
-            <button className="primary-button" disabled={updatingStatusId === v.invoice.id} onClick={() => void setStatus(v.invoice, 'paid')}>Als bezahlt markieren</button>
-            <button className="secondary-button" disabled={updatingStatusId === v.invoice.id} onClick={() => void setStatus(v.invoice, 'overdue')}>Als überfällig markieren</button>
-            <button className="secondary-button" disabled={updatingStatusId === v.invoice.id} onClick={() => void setStatus(v.invoice, 'draft')}>Auf Entwurf zurücksetzen</button>
-          </div>
-        )}
         {v.lines.length === 0 && <p className="empty-state">Diese Rechnung enthält noch keine Positionen.</p>}
         <InvoicePaper data={v} />
         {deleteTarget && <DeleteDialog target={deleteTarget} busy={deletingId === deleteTarget.id} onCancel={() => setDeleteTarget(null)} onConfirm={() => void deleteInvoice(deleteTarget)} />}
@@ -564,7 +405,7 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
               <h3>Rechnungsdetails</h3>
               <div className="settings-grid">
                 <label>Rechnungsnummer
-                  <input value={editingInvoice?.number ?? 'wird beim Speichern vergeben'} disabled={!isEdit} />
+                  <input value={editingInvoice?.number ?? 'wird beim Speichern vergeben'} disabled={!isEdit} readOnly={isEdit} />
                 </label>
                 <label>Status
                   <select value={invoiceStatus} onChange={e => setInvoiceStatus(e.target.value as InvoiceStatus)}>
@@ -607,8 +448,11 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack }: Props) {
 
   return (
     <section className="invoice-manager content-card">
-      <div className="card-heading">
-        <div><h2 className="page-title">Rechnungen</h2><p>Alle Rechnungen deines Kontos</p></div>
+      <div className="card-heading invoice-list-heading">
+        <div>
+          <h2 className="page-title">Rechnungen</h2>
+          <p>Alle Rechnungen deines Kontos</p>
+        </div>
         <button className="primary-button" onClick={openCreate}>＋ Neue Rechnung</button>
       </div>
       {error && <p className="settings-message error" role="alert">{error}</p>}
@@ -666,52 +510,107 @@ function DeleteDialog({ target, busy, onCancel, onConfirm }: { target: Invoice; 
 function InvoicePaper({ data }: { data: PaperData }) {
   const { invoice, profile, customerName, customerAddress, customerEmail, lines, subtotal, taxAmount, total, notes } = data
   const currency = invoice.currency || 'EUR'
+  const brand = profile?.company_name || profile?.name || 'Absender'
+  const companyAddressLines = addressLines(profile?.seller_address)
+  const taxLine = [
+    profile?.tax_number ? `Steuernummer: ${profile.tax_number}` : '',
+    profile?.vat_id ? `USt-IdNr.: ${profile.vat_id}` : '',
+  ].filter(Boolean).join(' · ')
+  const paymentTerms = profile?.payment_terms || 'Zahlbar innerhalb der vereinbarten Frist.'
   return (
     <article className="invoice-paper">
       <header className="invoice-paper-header">
-        <div className="invoice-paper-seller">
-          <h1>{profile?.company_name || profile?.name || 'Absender'}</h1>
-          <p>{profile?.seller_address}</p>
-          <p>{profile?.email}{profile?.phone ? ` · ${profile.phone}` : ''}</p>
-          {profile?.tax_number && <p>Steuernummer: {profile.tax_number}</p>}
-          {profile?.vat_id && <p>USt-IdNr.: {profile.vat_id}</p>}
+        <div className="invoice-paper-brand">
+          <div className="invoice-paper-company">
+            <h1 className="invoice-paper-company-name">{brand}</h1>
+            {companyAddressLines.map((line, index) => (
+              <p key={`${index}-${line}`} className="invoice-paper-company-address">{line}</p>
+            ))}
+            {profile?.email || profile?.phone ? (
+              <p>{[profile?.email, profile?.phone].filter(Boolean).join(' · ')}</p>
+            ) : null}
+            {taxLine && <p className="invoice-paper-taxids">{taxLine}</p>}
+          </div>
         </div>
-        <div className="invoice-paper-title">
-          <strong>RECHNUNG</strong>
-          <span>Rechnungsnummer: {invoice.number}</span>
-          <span>Rechnungsdatum: {fmtDate(invoice.date)}</span>
-          <span>Fällig am: {fmtDate(invoice.due_date)}</span>
-          <span className={`status ${statusClass(invoice.status)}`}>{statusLabel(invoice.status)}</span>
+        <div className="invoice-paper-document">
+          <p className="invoice-paper-kicker">Rechnung</p>
+          <h2 className="invoice-paper-number">{invoice.number}</h2>
+          <span className={`invoice-paper-status status ${statusClass(invoice.status)}`}>{statusLabel(invoice.status)}</span>
         </div>
       </header>
-      <div className="invoice-paper-recipient">
-        <h2>Rechnungsempfänger</h2>
-        <p>{customerName}</p>
-        <p>{customerAddress}</p>
-        {customerEmail && <p>{customerEmail}</p>}
+
+      <div className="invoice-paper-parties">
+        <section className="invoice-paper-recipient">
+          <h3 className="invoice-paper-label">Rechnungsempfänger</h3>
+          <p className="invoice-paper-customer-name">{customerName}</p>
+          <p className="invoice-paper-customer-address">{customerAddress}</p>
+          {customerEmail && <p className="invoice-paper-customer-email">{customerEmail}</p>}
+        </section>
+        <section className="invoice-paper-details">
+          <h3 className="invoice-paper-label">Rechnungsdetails</h3>
+          <dl>
+            <div><dt>Rechnungsdatum</dt><dd>{fmtDate(invoice.date)}</dd></div>
+            <div><dt>Fällig am</dt><dd>{fmtDate(invoice.due_date)}</dd></div>
+            <div><dt>Positionen</dt><dd>{lines.length}</dd></div>
+          </dl>
+        </section>
       </div>
-      <h2>Leistungsdetails</h2>
-      <table className="invoice-paper-table">
-        <thead><tr><th>Beschreibung</th><th className="num">Menge</th><th className="num">Einzelpreis</th><th className="num">Betrag</th></tr></thead>
-        <tbody>
-          {lines.map((line, index) => (
-            <tr key={line.id ?? index}>
-              <td>{line.description}</td>
-              <td className="num">{line.quantity}</td>
-              <td className="num">{money(line.unit_price, currency)}</td>
-              <td className="num">{money(line.line_net ?? round(line.quantity * line.unit_price), currency)}</td>
+
+      <div className="invoice-paper-table-wrap">
+        <table className="invoice-paper-table">
+          <colgroup>
+            <col />
+            <col style={{ width: '84px' }} />
+            <col style={{ width: '148px' }} />
+            <col style={{ width: '148px' }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Beschreibung</th>
+              <th scope="col" className="num">Menge</th>
+              <th scope="col" className="num">Einzelpreis</th>
+              <th scope="col" className="num">Betrag</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="invoice-paper-totals">
-        <div><span>Netto</span><span>{money(subtotal, currency)}</span></div>
-        <div><span>Umsatzsteuer ({data.taxRate}%)</span><span>{money(taxAmount, currency)}</span></div>
-        <div className="grand"><span>Gesamt</span><span>{money(total, currency)}</span></div>
+          </thead>
+          <tbody>
+            {lines.map((line, index) => (
+              <tr key={line.id ?? index}>
+                <td data-label="Beschreibung">{line.description}</td>
+                <td data-label="Menge" className="num">{line.quantity}</td>
+                <td data-label="Einzelpreis" className="num">{money(line.unit_price, currency)}</td>
+                <td data-label="Betrag" className="num">{money(line.line_net ?? round(line.quantity * line.unit_price), currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-      {notes && <div className="invoice-paper-notes"><b>Hinweise / Zahlungsbedingungen:</b> {notes}</div>}
-      <footer>
-        <p>{[profile?.iban ? `IBAN: ${profile.iban}` : '', profile?.tax_number ? `Steuernummer: ${profile.tax_number}` : '', profile?.vat_id ? `USt-IdNr.: ${profile.vat_id}` : ''].filter(Boolean).join('   ·   ')}</p>
+
+      <div className={`invoice-paper-bottom${notes ? ' has-notes' : ''}`}>
+        {notes && (
+          <div className="invoice-paper-notes">
+            <h3 className="invoice-paper-label">Hinweise</h3>
+            <p>{notes}</p>
+          </div>
+        )}
+        <div className="invoice-paper-totals">
+          <div><span>Netto</span><span>{money(subtotal, currency)}</span></div>
+          <div><span>Umsatzsteuer ({data.taxRate}%)</span><span>{money(taxAmount, currency)}</span></div>
+          <div className="grand"><span>Gesamt</span><span>{money(total, currency)}</span></div>
+        </div>
+      </div>
+
+      <footer className={`invoice-paper-footer${taxLine ? '' : ' invoice-paper-footer--single'}`}>
+        <div className="invoice-paper-footer-payment">
+          <h3 className="invoice-paper-label">Zahlungsbedingungen</h3>
+          <p>{paymentTerms}</p>
+          {profile?.iban ? <p className="invoice-paper-iban">IBAN: {profile.iban}</p> : null}
+        </div>
+        {taxLine ? (
+          <div className="invoice-paper-footer-company">
+            <h3 className="invoice-paper-label">Steuerangaben</h3>
+            <p>{taxLine}</p>
+          </div>
+        ) : null}
       </footer>
     </article>
   )

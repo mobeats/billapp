@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import Settings from './Settings'
 import InvoiceManager from './InvoiceManager'
@@ -79,6 +79,30 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
   const [customerCount, setCustomerCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [openingInvoiceId, setOpeningInvoiceId] = useState<string | null>(null)
+  // Ändert sich dieser Wert, wird die Rechnungen-Komponente neu aufgebaut und
+  // zeigt die Liste (nicht eine eventuell offene Detailansicht).
+  const [invoiceNavKey, setInvoiceNavKey] = useState(0)
+
+  // Rechnungsnummer auf der Übersicht öffnet die vorhandene Rechnungsansicht
+  // (InvoiceManager) über initialInvoiceId – nicht eine eigene Duplikat-Ansicht.
+  const openInvoiceFromOverview = useCallback((invoiceId: string) => {
+    setOpeningInvoiceId(invoiceId)
+    setActive('Rechnungen')
+  }, [])
+
+  const showAllInvoices = useCallback(() => {
+    setOpeningInvoiceId(null)
+    setInvoiceNavKey(current => current + 1)
+    setActive('Rechnungen')
+  }, [])
+
+  const showNewInvoice = useCallback(() => {
+    setOpeningInvoiceId(null)
+    setActive('Neue Rechnung')
+  }, [])
+
+  const clearOpeningInvoice = useCallback(() => setOpeningInvoiceId(null), [])
 
   useEffect(() => {
     let activeRequest = true
@@ -154,7 +178,10 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
             <button
               className={`nav-item ${active === item.label ? 'active' : ''}`}
               key={item.label}
-              onClick={() => setActive(item.label)}
+              onClick={() => {
+                if (item.label === 'Rechnungen') showAllInvoices()
+                else setActive(item.label)
+              }}
             >
               <span className="nav-icon"><NavigationIcon name={item.icon} /></span>
               {item.label}
@@ -171,10 +198,9 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
 
       <main className="main-content">
         <div className="page-content">
-          {active === 'Firmendaten' ? <Settings userId={userId} userEmail={userEmail} supabase={supabase} /> : active === 'Kunden' ? <Customers userId={userId} supabase={supabase} /> : active === 'Produkte' ? <ProdukteComingSoon /> : active === 'Rechnungen' || active === 'Neue Rechnung' ? <InvoiceManager userId={userId} supabase={supabase} startNew={active === 'Neue Rechnung'} onBack={() => setActive('Übersicht')} /> : <>
+          {active === 'Firmendaten' ? <Settings userId={userId} userEmail={userEmail} supabase={supabase} /> : active === 'Kunden' ? <Customers userId={userId} supabase={supabase} /> : active === 'Produkte' ? <ProdukteComingSoon /> : active === 'Rechnungen' || active === 'Neue Rechnung' ? <InvoiceManager key={invoiceNavKey} userId={userId} supabase={supabase} startNew={active === 'Neue Rechnung'} initialInvoiceId={openingInvoiceId ?? undefined} onBack={() => { setOpeningInvoiceId(null); setActive('Übersicht') }} onInitialInvoiceHandled={clearOpeningInvoice} /> : <>
           <section className="welcome-row">
             <div>
-              <p className="eyebrow">BILLAPP 2.0 · DEIN ARBEITSBEREICH</p>
               <h1>{active === 'Übersicht' ? 'Willkommen' : active}</h1>
               <p className="subheading">
                 {active === 'Übersicht'
@@ -182,7 +208,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
                   : `Der Bereich ${active.toLowerCase()} wird als Nächstes eingerichtet.`}
               </p>
             </div>
-            <button className="primary-button" onClick={() => setActive('Neue Rechnung')}>
+            <button className="primary-button" onClick={showNewInvoice}>
               <span>＋</span> Neue Rechnung
             </button>
           </section>
@@ -215,7 +241,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
           <section className="content-card">
             <div className="card-heading">
               <div><h2>Letzte Rechnungen</h2><p>Deine Rechnungen aus der Billapp-Datenbank</p></div>
-              <button className="text-button" onClick={() => setActive('Rechnungen')}>Alle Rechnungen <span>→</span></button>
+              <button className="text-button" onClick={showAllInvoices}>Alle Rechnungen <span>→</span></button>
             </div>
             <div className="table-toolbar">
               <label className="search-box">
@@ -230,7 +256,17 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
                   {loading && <tr><td className="empty-state" colSpan={5}>Rechnungen werden geladen …</td></tr>}
                   {!loading && !error && filteredInvoices.map((invoice) => (
                     <tr key={invoice.id}>
-                      <td className="invoice-number">{invoice.number}</td>
+                      <td className="invoice-number">
+                        <a
+                          className="invoice-open-button"
+                          href={`/rechnung/${invoice.id}`}
+                          onClick={(event) => { event.preventDefault(); openInvoiceFromOverview(invoice.id) }}
+                          aria-label={`Rechnung ${invoice.number} öffnen`}
+                          title="Rechnung öffnen"
+                        >
+                          {invoice.number}
+                        </a>
+                      </td>
                       <td>{invoice.customer}</td>
                       <td className="muted-cell">{dateFormat(invoice.date)}</td>
                       <td className="amount-cell">{currencyFormat(invoice.gross, invoice.currency)}</td>

@@ -64,7 +64,6 @@ h1 { font: 800 27px Manrope, sans-serif; letter-spacing: -.8px; margin-bottom: 6
 .trend { color: #2da47b; font-weight: 700; margin-right: 4px; }
 .neutral { color: #747b8e; font-weight: 700; margin-right: 4px; }
 .content-card { overflow: hidden; }
-.invoice-manager.content-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .card-heading { padding: 21px 23px 17px; display: flex; align-items: center; justify-content: space-between; }
 .card-heading h2 { font: 700 15px Manrope, sans-serif; margin-bottom: 5px; letter-spacing: -.2px; }
 .card-heading p { color: #979cab; font-size: 10px; margin: 0; }
@@ -344,10 +343,12 @@ td { font-size: 13px; }
 .invoice-col { min-width: 0; }
 .invoice-col-side .settings-section { margin-bottom: 0; }
 .invoice-form .invoice-layout .settings-section + .settings-section { margin-top: 22px; }
-.view-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.view-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; padding: 21px 23px 0; }
 .view-toolbar .view-actions { display: flex; align-items: center; gap: 16px; }
 .view-toolbar .text-button + .text-button { margin-left: 0; }
-.status-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; margin: 0 0 16px; border: 1px solid #e6e8ef; border-radius: 9px; background: #fafbfd; color: #4a5165; font-size: 13px; }
+/* Inhalt direkt am Kartenrand würden aus dem Raster fallen */
+.invoice-manager > .empty-state { margin: 0 23px; }
+.status-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; margin: 0 23px 16px; border: 1px solid #e6e8ef; border-radius: 9px; background: #fafbfd; color: #4a5165; font-size: 13px; }
 .status-actions .secondary-button, .status-actions .primary-button { font-size: 12px; padding: 8px 14px; }
 .status-actions span { font-weight: 700; margin-right: 4px; }
 .invoice-paper { max-width: 860px; margin: 0 auto; padding: 34px 38px; background: #fff; border: 1px solid #e6e8ef; border-radius: 12px; color: #262c3c; font-size: 13px; }
@@ -1098,6 +1099,12 @@ body .empty-state { font-size: var(--text-base); line-height: var(--leading-rela
   body .delete-account-section .modal h3 { font-size: 20px; }
   /* Navigations-Links auf Mobil-Icon-Ebene (nur aktiver Link zeigt sein Label) */
   body .nav-item:not(.active) { font-size: 0; }
+  body .invoice-manager .view-toolbar { padding: 17px 14px 0; }
+  body .invoice-manager .status-actions { margin: 0 14px 14px; }
+  body .invoice-manager > .empty-state { margin: 0 14px; }
+  body .invoice-list-heading { flex-wrap: wrap; row-gap: 12px; }
+  body .invoice-list-heading > .primary-button { width: 100%; }
+  body .invoice-paper { overflow-x: auto; }
 }
 /* ==========================================================================
    Spezifitäts-Schlussstrich: deckt die übrigen, älter spezifizierten
@@ -1132,8 +1139,15 @@ body .invoice-manager .status-actions span { font-size: var(--text-base); }
 /* Fließtext im Rechnungsformular (unklassifizierte <p>) */
 body .invoice-manager p { font-size: var(--text-base); font-weight: var(--weight-regular); line-height: var(--leading-relaxed); }
 
-/* Rechnungs-Kopf-Beschreibung konsistent im Basis-Satz */
-body .invoice-manager .card-heading p { font-size: var(--text-base); font-weight: var(--weight-regular); line-height: var(--leading-relaxed); }
+/* Rechnungs-Kopf-Beschreibung konsistent im Kartentitel-Satz (12px) wie Kunden/Übersicht */
+body .invoice-manager .card-heading p { font-size: var(--text-sm); font-weight: var(--weight-regular); line-height: var(--leading-normal); }
+/* Kopfzeile mit Eyebrow: primäre Aktion vertical zum Block zentriert */
+.invoice-manager .card-heading { align-items: center; }
+body .invoice-manager .card-heading .eyebrow {
+  font-size: var(--text-xs);
+  color: #9a9eac;
+  margin: 0 0 9px;
+}
 
 /* Rechnungs-Modul-Buttons auf die Systemgröße (12px) */
 body .invoice-manager .secondary-button,
@@ -1142,3 +1156,658 @@ body .invoice-manager .status-actions .primary-button,
 body .invoice-manager .status-actions .secondary-button { font-size: var(--text-sm); }
 
 
+
+/* ============================================================
+   Rechnung 2.0 – finale Gestaltung der Rechnungsansicht
+   Nur betroffener Bereich: Rechnung, PDF-Sicht und Druck.
+   ============================================================ */
+.invoice-paper {
+  --invoice-ink: #202536;
+  --invoice-muted: #5f6779;
+  --invoice-faint: #7b8296;
+  --invoice-line: #e5e8ef;
+  --invoice-soft: #f6f7fa;
+  --invoice-accent: #514bc0;
+  width: min(100%, 900px);
+  margin: 0 auto;
+  padding: 38px 42px 30px;
+  background: #fff;
+  border: 1px solid var(--invoice-line);
+  border-radius: 14px;
+  color: var(--invoice-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.invoice-paper-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 32px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--invoice-line);
+}
+
+.invoice-paper-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.invoice-paper-company {
+  min-width: 0;
+}
+
+.invoice-paper-company-name {
+  margin: 0 0 4px;
+  font: 800 19px/1.25 Manrope, sans-serif;
+  color: #232838;
+  letter-spacing: -.2px;
+}
+
+.invoice-paper-company p {
+  margin: 1px 0;
+  color: var(--invoice-muted);
+  font-size: 11.5px;
+}
+
+.invoice-paper-company-address {
+  margin: 1px 0;
+  line-height: 1.4;
+}
+
+.invoice-paper-company .invoice-paper-taxids {
+  color: var(--invoice-faint);
+  font-size: 10.5px;
+}
+
+.invoice-paper-document {
+  flex: 0 0 auto;
+  min-width: 190px;
+  text-align: right;
+}
+
+.invoice-paper-kicker {
+  margin: 0 0 3px;
+  font: 800 10px/1 Manrope, sans-serif;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--invoice-accent);
+}
+
+.invoice-paper-number {
+  margin: 0;
+  font: 800 24px/1.15 Manrope, sans-serif;
+  color: #232838;
+  letter-spacing: -.4px;
+}
+
+.invoice-paper-status {
+  display: inline-block;
+  margin-top: 9px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.invoice-paper-parties {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(220px, .75fr);
+  gap: 36px;
+  align-items: start;
+  margin: 24px 0 22px;
+}
+
+.invoice-paper-label {
+  margin: 0 0 8px;
+  font: 800 10px/1.2 Manrope, sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--invoice-faint);
+}
+
+.invoice-paper-customer-name {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #232838;
+}
+
+.invoice-paper-customer-address {
+  margin: 0;
+  color: var(--invoice-muted);
+  font-size: 12.5px;
+  white-space: pre-line;
+}
+
+.invoice-paper-customer-email {
+  margin: 3px 0 0;
+  color: var(--invoice-muted);
+  font-size: 12px;
+}
+
+.invoice-paper-details {
+  text-align: right;
+}
+
+.invoice-paper-details dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.invoice-paper-details dl > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 20px;
+}
+
+.invoice-paper-details dt {
+  color: var(--invoice-faint);
+  font-size: 11px;
+}
+
+.invoice-paper-details dd {
+  margin: 0;
+  color: #2b3040;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.invoice-paper-table-wrap {
+  margin: 0 0 18px;
+}
+
+.invoice-paper-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.invoice-paper-table thead th {
+  padding: 10px 12px;
+  border-bottom: 1px solid #dfe2ea;
+  background: var(--invoice-soft);
+  color: var(--invoice-faint);
+  font: 800 10px/1.2 Manrope, sans-serif;
+  letter-spacing: .08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.invoice-paper-table tbody td {
+  padding: 11px 12px;
+  border-bottom: 1px solid #eef0f5;
+  color: #33394b;
+  font-size: 12.5px;
+  vertical-align: top;
+}
+
+.invoice-paper-table tbody tr:nth-child(even) {
+  background: #fcfcfd;
+}
+
+.invoice-paper-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.invoice-paper-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.invoice-paper-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 32px;
+  align-items: start;
+}
+
+.invoice-paper-bottom:not(.has-notes) {
+  grid-template-columns: 1fr;
+}
+
+.invoice-paper-bottom:not(.has-notes) .invoice-paper-totals {
+  justify-self: end;
+  max-width: 340px;
+}
+
+.invoice-paper-notes {
+  padding-top: 14px;
+  border-top: 1px solid var(--invoice-line);
+  color: var(--invoice-muted);
+}
+
+.invoice-paper-notes .invoice-paper-label {
+  color: var(--invoice-faint);
+}
+
+.invoice-paper-notes p {
+  margin: 0;
+  color: var(--invoice-muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.invoice-paper-totals {
+  width: 100%;
+  max-width: 300px;
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.invoice-paper-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--invoice-muted);
+  font-size: 12px;
+}
+
+.invoice-paper-totals .grand {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-top: 1px solid #d5d8e2;
+  background: #ffffff;
+  color: #232838;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+/* Detailansicht: äußere Kartenfläche entfernen, das weiße Rechnungsdokument bleibt. */
+.invoice-detail {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  padding: 0 !important;
+}
+
+.invoice-paper-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
+  gap: 28px;
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--invoice-line);
+  color: var(--invoice-muted);
+  font-size: 11px;
+}
+
+.invoice-paper-footer .invoice-paper-label {
+  margin-bottom: 6px;
+}
+
+.invoice-paper-footer p {
+  margin: 2px 0;
+}
+
+.invoice-paper-iban {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  color: #2b3040;
+  font-size: 11.5px;
+  letter-spacing: .2px;
+}
+
+.invoice-paper-footer-company {
+  min-width: 0;
+}
+
+.invoice-paper-footer--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 760px) {
+  .invoice-paper {
+    padding: 24px 20px 22px;
+    border-radius: 12px;
+  }
+
+  .invoice-paper-header {
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .invoice-paper-document {
+    min-width: 0;
+    text-align: left;
+  }
+
+  .invoice-paper-parties {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .invoice-paper-details {
+    text-align: left;
+  }
+
+  .invoice-paper-details dl > div {
+    justify-content: flex-start;
+  }
+
+  .invoice-paper-bottom {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .invoice-paper-totals {
+    justify-self: stretch;
+    max-width: none;
+  }
+
+  .invoice-paper-footer {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .invoice-paper-footer-bottom {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 640px) {
+  .invoice-paper-table thead {
+    display: none;
+  }
+
+  .invoice-paper-table,
+  .invoice-paper-table tbody {
+    display: block;
+  }
+
+  .invoice-paper-table tr {
+    display: block;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--invoice-line);
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .invoice-paper-table tbody tr:nth-child(even) {
+    background: #fff;
+  }
+
+  .invoice-paper-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 0;
+    border: 0;
+    text-align: right;
+    font-size: 12px;
+  }
+
+  .invoice-paper-table td:first-child {
+    display: block;
+    padding: 0 0 8px;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .invoice-paper-table td:not(:first-child)::before {
+    content: attr(data-label);
+    margin-right: 16px;
+    color: var(--invoice-faint);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+
+  .invoice-paper-table .num {
+    white-space: normal;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 16mm;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .invoice-paper,
+  .invoice-paper * {
+    visibility: visible !important;
+  }
+
+  .invoice-paper {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #202536 !important;
+    font-size: 9pt !important;
+    line-height: 1.45 !important;
+  }
+
+  /* Sidebar und App-Layout aus dem Druck entfernen, damit das Blatt die
+     volle Papierbreite nutzt (nicht die breite Bildschirm-Layoutspalte).
+     Geltung nur, wenn tatsächlich eine Rechnung gerendert ist. */
+  body:has(.invoice-paper) .sidebar,
+  body:has(.invoice-paper) .topbar,
+  body:has(.invoice-paper) .app-header {
+    display: none !important;
+  }
+
+  body:has(.invoice-paper) .app-shell {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  body:has(.invoice-paper) .main-content,
+  body:has(.invoice-paper) .page-content {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex: none !important;
+  }
+
+  body:has(.invoice-paper) .invoice-manager {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: #fff !important;
+  }
+
+  .invoice-paper .invoice-paper-header {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 32px !important;
+    width: 100% !important;
+  }
+
+  .invoice-paper .invoice-paper-brand {
+    display: flex !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+
+  .invoice-paper .invoice-paper-company {
+    min-width: 0 !important;
+  }
+
+  .invoice-paper .invoice-paper-document {
+    min-width: 190px !important;
+    text-align: right !important;
+  }
+
+  .invoice-paper .invoice-paper-parties {
+    grid-template-columns: minmax(0, 1.55fr) minmax(220px, .75fr) !important;
+  }
+
+  .invoice-paper .invoice-paper-details {
+    text-align: right !important;
+  }
+
+  .invoice-paper .invoice-paper-details dl > div {
+    justify-content: flex-end !important;
+  }
+
+  .invoice-paper .invoice-paper-bottom {
+    grid-template-columns: minmax(0, 1fr) 300px !important;
+  }
+
+  .invoice-paper .invoice-paper-totals {
+    justify-self: end !important;
+    max-width: 300px !important;
+  }
+
+  .invoice-paper .invoice-paper-footer {
+    position: static !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) !important;
+    width: 100% !important;
+  }
+
+  .invoice-paper .invoice-paper-footer--single {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .invoice-paper .invoice-paper-header {
+    padding-bottom: 14px !important;
+    border-bottom: 1px solid #cfd3dd !important;
+  }
+
+  .invoice-paper .invoice-paper-company-name {
+    font-size: 17pt !important;
+  }
+
+  .invoice-paper .invoice-paper-company p {
+    font-size: 8.5pt !important;
+  }
+
+  .invoice-paper .invoice-paper-number {
+    font-size: 20pt !important;
+  }
+
+  .invoice-paper .invoice-paper-parties {
+    gap: 24px !important;
+    margin: 16px 0 !important;
+  }
+
+  .invoice-paper .invoice-paper-customer-name {
+    font-size: 13pt !important;
+  }
+
+  .invoice-paper .invoice-paper-customer-address,
+  .invoice-paper .invoice-paper-customer-email {
+    font-size: 9.5pt !important;
+  }
+
+  .invoice-paper .invoice-paper-details dt,
+  .invoice-paper .invoice-paper-details dd {
+    font-size: 9pt !important;
+  }
+
+  .invoice-paper .invoice-paper-table {
+    margin: 0 0 12px !important;
+  }
+
+  .invoice-paper .invoice-paper-table thead th {
+    padding: 7px 8px !important;
+    background: #f2f3f7 !important;
+    font-size: 7.5pt !important;
+  }
+
+  .invoice-paper .invoice-paper-table tbody td {
+    padding: 7px 8px !important;
+    font-size: 8.5pt !important;
+  }
+
+  .invoice-paper .invoice-paper-table tbody tr:nth-child(even) {
+    background: transparent !important;
+  }
+
+  .invoice-paper .invoice-paper-bottom {
+    grid-template-columns: 1fr 260px !important;
+    gap: 20px !important;
+  }
+
+  .invoice-paper .invoice-paper-notes p {
+    font-size: 8.5pt !important;
+  }
+
+  .invoice-paper .invoice-paper-totals {
+    max-width: 260px !important;
+    font-size: 9pt !important;
+  }
+
+  .invoice-paper .invoice-paper-totals > div {
+    font-size: 9pt !important;
+  }
+
+  .invoice-paper .invoice-paper-totals .grand {
+    font-size: 14pt !important;
+  }
+
+  .invoice-paper .invoice-paper-footer {
+    margin-top: 18px !important;
+    padding-top: 10px !important;
+    font-size: 8pt !important;
+  }
+
+  .invoice-paper .invoice-paper-footer-bottom {
+    font-size: 7.5pt !important;
+  }
+
+  .invoice-paper .invoice-paper-table tr,
+  .invoice-paper .invoice-paper-totals,
+  .invoice-paper .invoice-paper-notes,
+  .invoice-paper .invoice-paper-footer {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .invoice-paper .invoice-paper-table thead {
+    display: table-header-group !important;
+  }
+
+  .invoice-paper .invoice-paper-table,
+  .invoice-paper .invoice-paper-table tbody {
+    display: table !important;
+  }
+
+  .invoice-paper .invoice-paper-table tr {
+    display: table-row !important;
+  }
+
+  .invoice-paper .invoice-paper-table td {
+    display: table-cell !important;
+  }
+
+  .invoice-paper .invoice-paper-table td::before {
+    content: "" !important;
+  }
+}

@@ -42,6 +42,42 @@ export type MockItem = {
   line_net: number
 }
 
+export type MockProfile = {
+  id: string
+  company_name: string | null
+  name: string | null
+  seller_address: string | null
+  email: string | null
+  phone: string | null
+  tax_number: string | null
+  vat_id: string | null
+  iban: string | null
+  tax_rate: number
+  tax_mode: 'standard' | 'small_business' | 'tax_exempt'
+  currency: string
+  payment_terms: string | null
+  address: string
+  user_id: string
+}
+
+const defaultProfile: MockProfile = {
+  id: 'user-1',
+  company_name: 'Muster GmbH',
+  name: 'Muster GmbH',
+  seller_address: 'Weg 1, 12345 Musterstadt',
+  email: 'rechnung@muster.de',
+  phone: '+49 30 0000000',
+  tax_number: '12/345/67890',
+  vat_id: 'DE123456789',
+  iban: 'DE00 1000 0000 0000 0000 00',
+  tax_rate: 19,
+  tax_mode: 'standard',
+  currency: 'EUR',
+  payment_terms: '14 Tage',
+  address: 'Muster 1',
+  user_id: 'user-1',
+}
+
 export type SupabaseError = { message: string; code: string }
 
 /** Select-Bezeichner, die ausschließlich in der Rechnungsdetail-Anzeige vorkommen. */
@@ -49,9 +85,15 @@ const DETAIL_COLUMNS = ['subtotal', 'tax_amount', 'customer_address', 'client_em
 /** Schlüssel, deren Filter immer genau eine Zeile auswählen. */
 const ID_KEYS = ['id', 'invoice_id']
 
+type InvoiceUpdateResult = Promise<{ data: MockInvoice[]; error: null; count: number }> & {
+  single: () => Promise<{ data: MockInvoice | null; error: null; count: number }>
+  maybeSingle: () => Promise<{ data: MockInvoice | null; error: null; count: number }>
+}
+
 export class InvoiceDbMock {
   invoices: MockInvoice[]
   items: MockItem[]
+  profile: MockProfile
 
   /** Fehler der Einzellade-Anfrage für eine Rechnung (openView/openEdit). */
   detailLoadError: SupabaseError | null = null
@@ -59,6 +101,7 @@ export class InvoiceDbMock {
   constructor(invoices: MockInvoice[], items: MockItem[]) {
     this.invoices = invoices.map(invoice => ({ ...invoice }))
     this.items = items.map(item => ({ ...item }))
+    this.profile = { ...defaultProfile }
   }
 
   private invoiceById(id: string) {
@@ -83,23 +126,9 @@ export class InvoiceDbMock {
       select: (columns: string = '*') => {
         // Profil / Kunden: einfache Antwort (Vorgaben der App)
         if (table === 'profiles' || table === 'customers') {
-          const single = {
-            id: table === 'profiles' ? 'user-1' : 'c1',
-            company_name: 'Muster GmbH',
-            name: 'Muster GmbH',
-            seller_address: 'Weg 1, 12345 Musterstadt',
-            email: 'rechnung@muster.de',
-            phone: '+49 30 0000000',
-            tax_number: '12/345/67890',
-            vat_id: 'DE123456789',
-            iban: 'DE00 1000 0000 0000 0000 00',
-            tax_rate: 19,
-            tax_mode: 'standard',
-            currency: 'EUR',
-            payment_terms: '14 Tage',
-            address: 'Muster 1',
-            user_id: 'user-1',
-          }
+          const profile = { ...this.profile }
+          const customer = { ...profile, id: 'c1' }
+          const single = table === 'profiles' ? profile : customer
           const one = { data: single, error: null, count: 1 }
           const many = { data: [single], error: null, count: 1 }
           const chain: Record<string, unknown> = {
@@ -203,9 +232,24 @@ export class InvoiceDbMock {
               if (!selected) {
                 const index = this.invoices.findIndex(invoice => invoice.id === targetId)
                 selected = true
-                if (index < 0) return Promise.resolve({ data: [], error: null, count: 0 })
+                if (index < 0) {
+                  const result: InvoiceUpdateResult = Object.assign(Promise.resolve({ data: [], error: null, count: 0 }), {
+                    single: async () => ({ data: null, error: null, count: 0 }),
+                    maybeSingle: async () => ({ data: null, error: null, count: 0 }),
+                  })
+                  return result
+                }
                 this.invoices[index] = { ...this.invoices[index], ...payload } as MockInvoice
-                return Promise.resolve({ data: [this.invoices[index]], error: null, count: 1 })
+                const updated = this.invoices[index]
+                const listResult = { data: [updated], error: null, count: 1 }
+                const singleResult = { data: updated, error: null, count: 1 }
+                // Das Mock muss sowohl `await select(...)` (Liste) als auch
+                // `.select(...).single()` / `.maybeSingle()` (Einzelupdate) bedienen.
+                const result: InvoiceUpdateResult = Object.assign(Promise.resolve(listResult), {
+                  single: async () => singleResult,
+                  maybeSingle: async () => singleResult,
+                })
+                return result
               }
               return Promise.resolve({ data: [this.invoices.find(invoice => invoice.id === targetId)], error: null, count: 1 })
             },

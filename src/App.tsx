@@ -76,7 +76,7 @@ function NotFoundPage() {
 function App() {
   const [route, setRoute] = useState(() => getRoute(window.location.pathname))
   const [session, setSession] = useState<Session | null>(null)
-  const [checkingSession, setCheckingSession] = useState(true)
+  const [checkingSession, setCheckingSession] = useState(() => Boolean(supabase))
 
   useEffect(() => {
     function onPopState() {
@@ -87,10 +87,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!supabase) {
-      setCheckingSession(false)
-      return
-    }
+    if (!supabase) return
 
     const client = supabase
     let active = true

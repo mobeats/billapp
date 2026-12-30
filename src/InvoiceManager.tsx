@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildPdf, fmtDate, statusClass, statusLabel, type Invoice, type InvoiceStatus, type Line, type PaperData, type Profile } from './lib/invoicePdf'
 import { addressLines } from './lib/address'
 import { money as formatMoney } from './lib/currencies'
+import { uiStatusLabel, uiStatusClass } from './lib/statusLabels'
 
 type Props = {
   userId: string
@@ -19,6 +20,8 @@ type Customer = { id: string; name: string; address: string | null; email: strin
 const today = () => new Date().toISOString().slice(0, 10)
 const money = (value: number, currency = 'EUR') => formatMoney(value, currency)
 const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100
+const nextInvoiceNumber = (date: string, count: number) =>
+  `RE-${new Date(date + 'T00:00:00').getFullYear()}-${String((count ?? 0) + 1).padStart(4, '0')}`
 
 // Rechnungsnummer in der Übersicht ist der Öffnen-Auslöser: Sie öffnet die vollständige
 // Rechnungsansicht (mit Positionen). Das eigentliche Öffnen geschieht in openView().
@@ -42,6 +45,7 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInv
   const [dueDate, setDueDate] = useState('')
   const [taxRate, setTaxRate] = useState(19)
   const [notes, setNotes] = useState('')
+  const [invoiceNumber, setInvoiceNumber] = useState('')
   const [lines, setLines] = useState<Line[]>([{ description: '', quantity: 1, unit_price: 0, line_net: 0 }])
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null)
   const [viewInvoice, setViewInvoice] = useState<PaperData | null>(null)
@@ -135,7 +139,7 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInv
 
   function resetDraft() {
     setCustomerId(''); setCustomerName(''); setCustomerEmail(''); setCustomerAddress('')
-    setInvoiceStatus('draft'); setInvoiceDate(today()); setDueDate(''); setNotes('')
+    setInvoiceStatus('draft'); setInvoiceDate(today()); setDueDate(''); setNotes(''); setInvoiceNumber('')
     setLines([{ description: '', quantity: 1, unit_price: 0, line_net: 0 }])
     setEditingInvoice(null); setViewInvoice(null); setDeleteTarget(null)
     setError(''); setSuccess('')
@@ -187,6 +191,7 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInv
     setInvoiceDate(data.date ?? today())
     setDueDate(data.due_date ?? '')
     setNotes(data.notes ?? '')
+    setInvoiceNumber(data.number ?? '')
     setTaxRate(Number(data.tax_rate ?? profile?.tax_rate ?? 19))
     setInvoiceStatus((data.status as InvoiceStatus) ?? 'draft')
     setBusy(false)
@@ -221,6 +226,13 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInv
     setMode('view'); setBusy(false)
   }
 
+  function cancelForm() {
+    const invoice = editingInvoice
+    resetDraft()
+    if (invoice) void openView(invoice)
+    else setMode('list')
+  }
+
   async function createInvoice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!profile) { setError('Bitte zuerst deine Firmendaten unter Einstellungen speichern.'); return }
@@ -229,10 +241,11 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInv
     setSaving(true); setError(''); setSuccess('')
     const { count, error: countError } = await supabase.from('invoices').select('id', { count: 'exact', head: true }).eq('user_id', userId)
     if (countError) { setError(countError.message); setSaving(false); return }
-    const generated = `RE-${new Date(invoiceDate + 'T00:00:00').getFullYear()}-${String((count ?? 0) + 1).padStart(4, '0')}`
+    const generated = nextInvoiceNumber(invoiceDate, count ?? 0)
+    const invoiceNumberValue = invoiceNumber.trim() || generated
     const seller = profile.company_name || profile.name || ''
     const { data: inserted, error: insertError } = await supabase.from('invoices').insert({
-      user_id: userId, number: generated, invoice_number: generated,
+      user_id: userId, number: invoiceNumberValue, invoice_number: invoiceNumberValue,
       date: invoiceDate, issue_date: invoiceDate, due_date: dueDate || null,
       seller, seller_address: profile.seller_address || '',
       customer_id: customerId || null, customer: customerName.trim(), customer_address: customerAddress,
@@ -260,12 +273,14 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInv
     if (!customerName.trim()) { setError('Bitte gib einen Kundennamen ein.'); return }
     if (validRows().length === 0) { setError('Bitte füge mindestens eine vollständige Rechnungsposition hinzu.'); return }
     setSaving(true); setError(''); setSuccess('')
+    const invoiceNumberValue = invoiceNumber.trim() || editingInvoice.number
     const seller = profile.company_name || profile.name || ''
     const payload = {
       customer_id: customerId || null, customer: customerName.trim(), customer_address: customerAddress,
       client_name: customerName.trim(), client_email: customerEmail || null, client_address: customerAddress,
       date: invoiceDate, issue_date: invoiceDate, due_date: dueDate || null,
       seller, seller_address: profile.seller_address || '',
+      number: invoiceNumberValue, invoice_number: invoiceNumberValue,
       notes, vat: taxRate, net: subtotal, vat_amount: taxAmount, gross: total,
       subtotal, tax_rate: taxRate, tax_amount: taxAmount, total, currency, status: invoiceStatus,
     }
@@ -342,30 +357,32 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInv
   if (mode === 'form') {
     const isEdit = Boolean(editingInvoice)
     return (
-      <form className="invoice-manager content-card invoice-form" onSubmit={isEdit ? updateInvoice : createInvoice}>
-        <div className="card-heading">
-          <div>
-            <h2>{isEdit ? `Rechnung bearbeiten · ${editingInvoice?.number}` : 'Neue Rechnung'}</h2>
-            <p>{isEdit ? `Status: ${statusLabel(invoiceStatus)} · Rechnungsnummer bleibt unverändert` : 'Erstelle eine Rechnung mit deinen gespeicherten Firmendaten.'}</p>
+      <form className="invoice-manager invoice-form" onSubmit={isEdit ? updateInvoice : createInvoice}>
+        <div className="invoice-form-header">
+          <div className="invoice-form-header-copy">
+            <div>
+              <h2>{isEdit ? `Rechnung bearbeiten · ${invoiceNumber || editingInvoice?.number}` : 'Neue Rechnung'}</h2>
+              <p>{isEdit ? `Status: ${uiStatusLabel(invoiceStatus)} · Änderungen werden beim Speichern übernommen.` : 'Erstelle eine Rechnung mit deinen gespeicherten Firmendaten.'}</p>
+            </div>
           </div>
-          {viewInvoice && (
-            <button type="button" className="text-button" onClick={() => {
-              if (isEdit) { setMode('view'); setViewInvoice({ ...viewInvoice, invoice: { ...viewInvoice.invoice, status: invoiceStatus } }) }
-              else resetDraft()
-            }}>
-              {isEdit ? 'Abbrechen' : 'Zurück zur Liste'}
+          <div className="invoice-form-header-actions">
+            <button type="button" className="secondary-button" onClick={cancelForm}>
+              {isEdit ? 'Zurück zur Rechnung' : 'Abbrechen'}
             </button>
-          )}
+            <button className="primary-button" type="submit" disabled={saving || busy || !profile}>
+              {saving ? 'Speichert …' : isEdit ? 'Änderungen speichern' : 'Rechnung speichern'}
+            </button>
+          </div>
         </div>
         {error && <p className="settings-message error">{error}</p>}
         {!profile && <p className="settings-message error">Deine Firmendaten fehlen. Bitte zuerst Einstellungen ausfüllen und speichern.</p>}
 
         <div className="invoice-layout">
           <div className="invoice-col">
-            <section className="settings-section">
+            <section className="invoice-card">
               <h3>Kunde</h3>
-              <div className="settings-grid">
-                <label>Aus gespeicherten Kunden wählen
+              <div className="settings-grid invoice-customer-grid">
+                <label className="wide">Aus gespeicherten Kunden wählen
                   <select value={customerId} onChange={e => chooseCustomer(e.target.value)}>
                     <option value="">Aus gespeicherten Kunden wählen</option>
                     {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -383,29 +400,63 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInv
               </div>
             </section>
 
-            <section className="settings-section">
+            <section className="invoice-card">
               <div className="invoice-section-heading">
                 <h3>Rechnungspositionen</h3>
                 <button type="button" className="secondary-button" onClick={addLine}>＋ Position hinzufügen</button>
               </div>
-              {lines.map((line, index) => (
-                <div className="invoice-line" key={index}>
-                  <label>Beschreibung<input required value={line.description} onChange={e => updateLine(index, 'description', e.target.value)} placeholder="Leistung oder Produkt" /></label>
-                  <label>Menge<input required type="number" min="0.01" step="0.01" value={line.quantity} onChange={e => updateLine(index, 'quantity', e.target.value)} /></label>
-                  <label>Einzelpreis<input required type="number" min="0" step="0.01" value={line.unit_price} onChange={e => updateLine(index, 'unit_price', e.target.value)} /></label>
-                  <strong>{money(round(line.quantity * line.unit_price), currency)}</strong>
-                  <button type="button" className="remove-line" aria-label="Position entfernen" disabled={lines.length === 1} onClick={() => removeLine(index)}>×</button>
+              <div className="invoice-lines">
+                <div className="invoice-lines-head" aria-hidden="true">
+                  <span>Beschreibung</span><span>Menge</span><span>Einzelpreis</span><span>Betrag</span><span />
                 </div>
-              ))}
+                {lines.map((line, index) => (
+                  <div className="invoice-line" key={index}>
+                    <label className="invoice-line-field">
+                      <span className="invoice-field-label">Beschreibung</span>
+                      <input required value={line.description} onChange={e => updateLine(index, 'description', e.target.value)} placeholder="Leistung oder Produkt" aria-label={`Beschreibung Position ${index + 1}`} />
+                    </label>
+                    <label className="invoice-line-field">
+                      <span className="invoice-field-label">Menge</span>
+                      <input required type="number" min="0.01" step="0.01" value={line.quantity} onChange={e => updateLine(index, 'quantity', e.target.value)} aria-label={`Menge Position ${index + 1}`} />
+                    </label>
+                    <label className="invoice-line-field">
+                      <span className="invoice-field-label">Einzelpreis</span>
+                      <input required type="number" min="0" step="0.01" value={line.unit_price} onChange={e => updateLine(index, 'unit_price', e.target.value)} aria-label={`Einzelpreis Position ${index + 1}`} />
+                    </label>
+                    <strong>{money(round(line.quantity * line.unit_price), currency)}</strong>
+                    <button type="button" className="remove-line" aria-label="Position entfernen" title={lines.length === 1 ? 'Mindestens eine Position bleibt erhalten' : 'Position entfernen'} disabled={lines.length === 1} onClick={() => removeLine(index)}>
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M3 6h18" />
+                        <path d="M8 6V4h8v2" />
+                        <path d="M19 6l-1 14H6L5 6" />
+                        <path d="M10 11v6M14 11v6" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="invoice-card invoice-notes-card">
+              <h3>Notizen</h3>
+              <textarea
+                className="invoice-notes-input"
+                rows={3}
+                value={notes}
+                onChange={e => setNotes(e.target.value)}
+                placeholder="Zusätzliche Hinweise für den Kunden …"
+                aria-label="Notizen"
+              />
+              <p className="settings-hint">Diese Hinweise erscheinen auf der Rechnung.</p>
             </section>
           </div>
 
           <div className="invoice-col invoice-col-side">
-            <section className="settings-section">
+            <section className="invoice-card">
               <h3>Rechnungsdetails</h3>
-              <div className="settings-grid">
+              <div className="settings-grid invoice-details-grid">
                 <label>Rechnungsnummer
-                  <input value={editingInvoice?.number ?? 'wird beim Speichern vergeben'} disabled={!isEdit} readOnly={isEdit} />
+                  <input value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} placeholder={isEdit ? '' : 'Wird beim Speichern vergeben'} />
                 </label>
                 <label>Status
                   <select value={invoiceStatus} onChange={e => setInvoiceStatus(e.target.value as InvoiceStatus)}>
@@ -416,30 +467,20 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInv
                   </select>
                 </label>
                 <label>Rechnungsdatum<input type="date" required value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} /></label>
-                <label>Fällig am<input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} /></label>
+                <label>Fälligkeitsdatum<input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} /></label>
                 <label>Steuersatz (%)<input type="number" min="0" max="100" step="0.1" value={taxRate} onChange={e => setTaxRate(Number(e.target.value))} /></label>
               </div>
             </section>
 
-            <section className="settings-section">
+            <section className="invoice-card">
               <h3>Zusammenfassung</h3>
               <div className="invoice-totals">
                 <div><span>Nettobetrag</span><strong>{money(subtotal, currency)}</strong></div>
                 <div><span>Umsatzsteuer {taxRate}%</span><strong>{money(taxAmount, currency)}</strong></div>
                 <div className="grand-total"><span>Gesamtbetrag</span><strong>{money(total, currency)}</strong></div>
               </div>
-              <label className="invoice-notes">Hinweise / Zahlungsbedingungen
-                <textarea rows={4} value={notes} onChange={e => setNotes(e.target.value)} placeholder={profile?.payment_terms ? `Zahlbar innerhalb von ${profile.payment_terms}.` : 'Zahlungsbedingungen oder weitere Hinweise'} />
-              </label>
             </section>
           </div>
-        </div>
-
-        <div className="settings-actions">
-          <button type="button" className="secondary-button" onClick={() => { setEditingInvoice(null); setMode('list') }}>Abbrechen</button>
-          <button className="primary-button" type="submit" disabled={saving || busy || !profile}>
-            {saving ? 'Speichert …' : isEdit ? 'Änderungen speichern' : 'Rechnung speichern'}
-          </button>
         </div>
         {deleteTarget && <DeleteDialog target={deleteTarget} busy={deletingId === deleteTarget.id} onCancel={() => setDeleteTarget(null)} onConfirm={() => void deleteInvoice(deleteTarget)} />}
       </form>
@@ -468,7 +509,7 @@ function InvoiceManager({ userId, supabase, startNew = false, onBack, initialInv
               <td>{fmtDate(invoice.date)}</td>
               <td>{fmtDate(invoice.due_date)}</td>
               <td className="amount-cell">{money(invoice.gross, invoice.currency)}</td>
-              <td><span className={`status ${statusClass(invoice.status)}`}>{statusLabel(invoice.status)}</span></td>
+              <td><span className={`status ${uiStatusClass(invoice.status)}`}><i />{uiStatusLabel(invoice.status)}</span></td>
               <td className="invoice-actions-cell">
                 <button type="button" className="action-button" onClick={() => void openEdit(invoice)}>
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>

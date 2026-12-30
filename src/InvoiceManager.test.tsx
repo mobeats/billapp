@@ -167,6 +167,22 @@ describe('Rechnungsübersicht', () => {
     expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
+  it('zeigt gesendete Rechnungen in der Liste als „Offen“ und in der Ansicht als „Gesendet“', async () => {
+    const user = userEvent.setup()
+    renderManager(db)
+    await expectListLoaded()
+
+    const listRow = screen.getByText('RE-2026-0001').closest('tr') as HTMLElement
+    const listBadge = within(listRow).getByText('Offen')
+    expect(listBadge).toHaveClass('status-open')
+    expect(listBadge.querySelector('i')).toBeInTheDocument()
+    expect(within(listRow).queryByText('Gesendet')).toBeNull()
+
+    await user.click(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' }))
+    expect(await screen.findByText('Musterstraße 1 / 12345 Musterstadt')).toBeInTheDocument()
+    expect(screen.getByText('Gesendet')).toBeInTheDocument()
+  })
+
   it('1. + 2. Rechnungsnummer anklicken öffnet vollständige Ansicht mit Daten und Positionen', async () => {
     const user = userEvent.setup()
     renderManager(db)
@@ -382,6 +398,30 @@ describe('Dashboard: Rechnungsnummer öffnet die Rechnungsansicht', () => {
     expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' })).toBeInTheDocument()
   })
 
+  it('zeigt gesendete Rechnungen in Übersicht und Liste als „Offen“', async () => {
+    const user = userEvent.setup()
+    const data = defaultData()
+    const db = new InvoiceDbMock(data.invoices as MockInvoice[], data.items as MockItem[])
+    renderDashboard(db)
+
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' })).toBeInTheDocument())
+
+    const overviewRow = screen.getByText('RE-2026-0001').closest('tr') as HTMLElement
+    const overviewBadge = within(overviewRow).getByText('Offen')
+    expect(overviewBadge).toHaveClass('status-open')
+    expect(overviewBadge.querySelector('i')).toBeInTheDocument()
+    expect(within(overviewRow).queryByText('Gesendet')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: /Alle Rechnungen/ }))
+    expect(await screen.findByRole('heading', { name: 'Rechnungen' })).toBeInTheDocument()
+
+    const listRow = screen.getByText('RE-2026-0001').closest('tr') as HTMLElement
+    const listBadge = within(listRow).getByText('Offen')
+    expect(listBadge).toHaveClass('status-open')
+    expect(listBadge.querySelector('i')).toBeInTheDocument()
+    expect(within(listRow).queryByText('Gesendet')).toBeNull()
+  })
+
   it('2. „Alle Rechnungen“ und „Neue Rechnung“ räumen den eingebetteten Öffnungszustand zurück', async () => {
     const user = userEvent.setup()
     const data = defaultData()
@@ -546,6 +586,12 @@ describe('PDF: IBAN und Steuerangaben', () => {
     expect(text).not.toContain('CSSGuru')
   })
 
+  it('behält im PDF den Status „Gesendet“', async () => {
+    const text = await pdfText(makePdfData(baseProfile))
+
+    expect(text).toContain('Gesendet')
+  })
+
   it('rückt die Zahlungsbedingungen nach oben an die Gesamtsumme', async () => {
     const bbox = await pdfBbox(makePdfData(baseProfile))
     const totalY = bboxY(bbox, 'Gesamt')
@@ -596,5 +642,280 @@ describe('PDF: IBAN und Steuerangaben', () => {
     expect(text).toContain('USt-IdNr')
     expect(text).not.toContain('IBAN:')
     expect(text).not.toContain('Bankverbindung')
+  })
+})
+
+describe('Rechnungsformular: Anordnung, Notizen und Rechnungsnummer', () => {
+  let db: InvoiceDbMock
+
+  beforeEach(() => {
+    const data = defaultData()
+    db = new InvoiceDbMock(data.invoices as MockInvoice[], data.items as MockItem[])
+  })
+
+  async function openEditFirst() {
+    const user = userEvent.setup()
+    renderManager(db)
+    await expectListLoaded()
+    await user.click(screen.getAllByRole('button', { name: 'Bearbeiten' })[0])
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Rechnung bearbeiten · RE-2026-0001/ })).toBeInTheDocument())
+    return user
+  }
+
+  it('entfernt Zahlungsbedingungen aus der Bearbeitungsmaske und ordnet Rechnungsdetails einspaltig an', async () => {
+    await openEditFirst()
+
+    const notesCard = screen.getByText('Notizen').closest('.invoice-notes-card') as HTMLElement
+    expect(notesCard).toBeInTheDocument()
+    expect(within(notesCard).getByLabelText('Notizen')).toBeInTheDocument()
+    expect(within(notesCard).queryByText('Zahlungsbedingungen')).toBeNull()
+
+    // Zahlungsbedingungen erscheinen nirgends in der Bearbeitungsmaske - auch
+    // nicht als Hinweistext oder Platzhalter. Die Firmendaten bleiben unberührt.
+    expect(screen.queryByText('Zahlungsbedingungen')).toBeNull()
+    expect(screen.queryByText('14 Tage')).toBeNull()
+    expect(screen.queryByText(/Die Zahlungsbedingungen/)).toBeNull()
+
+    const details = screen.getByText('Rechnungsdetails').closest('.invoice-card') as HTMLElement
+    const grid = details.querySelector('.invoice-details-grid') as HTMLElement
+    expect(grid).not.toBeNull()
+    // Alle fünf Felder liegen direkt im einspaltigen Grid.
+    expect([...grid.children]).toHaveLength(5)
+    expect([...grid.children].every(child => child.tagName === 'LABEL')).toBe(true)
+    expect(within(details).getByLabelText('Rechnungsnummer')).toBeInTheDocument()
+    expect(within(details).getByLabelText('Status')).toBeInTheDocument()
+    expect(within(details).getByLabelText('Rechnungsdatum')).toBeInTheDocument()
+    expect(within(details).getByLabelText('Fälligkeitsdatum')).toBeInTheDocument()
+    expect(within(details).getByLabelText('Steuersatz (%)')).toBeInTheDocument()
+
+    expect(screen.queryByText('Die Positionen werden beim Speichern übernommen.')).toBeNull()
+    expect(screen.queryByText('Die Rechnungsnummer wird beim Speichern vergeben, sofern kein eigener Wert eingetragen wird.')).toBeNull()
+    expect(screen.queryByText('Änderungen werden erst nach dem Speichern übernommen.')).toBeNull()
+    expect(document.querySelector('.invoice-form-footer')).toBeNull()
+
+    const header = screen.getByRole('heading', { name: /Rechnung bearbeiten/ }).closest('.invoice-form-header') as HTMLElement
+    expect(within(header).getAllByRole('button', { name: 'Zurück zur Rechnung' })).toHaveLength(1)
+    expect(within(header).queryByRole('button', { name: 'Abbrechen' })).toBeNull()
+    expect(within(header).getByRole('button', { name: 'Änderungen speichern' })).toBeInTheDocument()
+
+    const summary = screen.getByText('Zusammenfassung').closest('.invoice-card') as HTMLElement
+    expect(within(summary).getByText('Nettobetrag')).toBeInTheDocument()
+    expect(within(summary).getByText('Umsatzsteuer 19%')).toBeInTheDocument()
+    expect(within(summary).getByText('Gesamtbetrag')).toBeInTheDocument()
+    expect(within(summary).getByText('200,00 €')).toBeInTheDocument()
+    expect(within(summary).getByText('38,00 €')).toBeInTheDocument()
+    expect(within(summary).getByText('238,00 €')).toBeInTheDocument()
+  })
+
+  it('lädt die Rechnungsnummer und speichert eine geänderte Nummer', async () => {
+    const user = await openEditFirst()
+    const numberInput = screen.getByLabelText(/Rechnungsnummer/) as HTMLInputElement
+    expect(numberInput).toHaveValue('RE-2026-0001')
+    expect(numberInput).not.toHaveAttribute('readonly')
+
+    await user.clear(numberInput)
+    await user.type(numberInput, 'RE-2026-0100')
+    fireEvent.submit(screen.getByRole('button', { name: 'Änderungen speichern' }).closest('form')!)
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Änderungen speichern' })).toBeNull())
+    expect(await screen.findByText('RE-2026-0100')).toBeInTheDocument()
+  })
+
+  it('zeigt gesendete Rechnungen im Formularkopf als „Offen“', async () => {
+    const user = userEvent.setup()
+    renderManager(db)
+    await expectListLoaded()
+
+    const row = screen.getByText('RE-2026-0001').closest('tr') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: 'Bearbeiten' }))
+
+    expect(await screen.findByText(/Status: Offen/)).toBeInTheDocument()
+    expect(screen.queryByText(/Status: Gesendet/)).toBeNull()
+  })
+
+  it('entfernt über das Papierkorb eine bestimmte Position und berechnet die Summen neu', async () => {
+    const user = await openEditFirst()
+    const linesCard = screen.getByText('Rechnungspositionen').closest('.invoice-card') as HTMLElement
+    const summary = screen.getByText('Zusammenfassung').closest('.invoice-card') as HTMLElement
+
+    expect(within(linesCard).getByLabelText('Beschreibung Position 1')).toHaveValue('Webentwicklung')
+    expect(within(summary).getByText('200,00 €')).toBeInTheDocument()
+    expect(within(summary).getByText('38,00 €')).toBeInTheDocument()
+    expect(within(summary).getByText('238,00 €')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Position hinzufügen/ }))
+    await user.type(screen.getByLabelText('Beschreibung Position 2'), 'Beratung')
+    await user.clear(screen.getByLabelText('Menge Position 2'))
+    await user.type(screen.getByLabelText('Menge Position 2'), '2')
+    await user.clear(screen.getByLabelText('Einzelpreis Position 2'))
+    await user.type(screen.getByLabelText('Einzelpreis Position 2'), '25')
+
+    expect(within(linesCard).getByLabelText('Beschreibung Position 2')).toHaveValue('Beratung')
+    expect(within(linesCard).getByLabelText('Menge Position 2')).toHaveValue(2)
+    expect(within(linesCard).getByLabelText('Einzelpreis Position 2')).toHaveValue(25)
+    expect(within(linesCard).getByText('50,00 €')).toBeInTheDocument()
+    expect(within(summary).getByText('250,00 €')).toBeInTheDocument()
+    expect(within(summary).getByText('47,50 €')).toBeInTheDocument()
+    expect(within(summary).getByText('297,50 €')).toBeInTheDocument()
+
+    const removeButtons = within(linesCard).getAllByRole('button', { name: 'Position entfernen' })
+    expect(removeButtons).toHaveLength(2)
+    expect(removeButtons[0].querySelector('svg')).toBeInTheDocument()
+    expect(removeButtons[1].querySelector('svg')).toBeInTheDocument()
+
+    // Die zweite, eindeutige Position löschen – nicht nur die Zeilenanzahl prüfen.
+    await user.click(removeButtons[1])
+
+    expect(screen.queryByLabelText('Beschreibung Position 2')).toBeNull()
+    expect(within(linesCard).getByLabelText('Beschreibung Position 1')).toHaveValue('Webentwicklung')
+    expect(within(linesCard).queryByText('Beratung')).toBeNull()
+    expect(within(linesCard).queryByText('50,00 €')).toBeNull()
+
+    expect(within(summary).getByText('200,00 €')).toBeInTheDocument()
+    expect(within(summary).getByText('38,00 €')).toBeInTheDocument()
+    expect(within(summary).getByText('238,00 €')).toBeInTheDocument()
+    expect(within(linesCard).getAllByRole('button', { name: 'Position entfernen' })).toHaveLength(1)
+    expect(within(linesCard).getByRole('button', { name: 'Position entfernen' })).toBeDisabled()
+  })
+
+  it('lässt die letzte Position nicht löschen', async () => {
+    await openEditFirst()
+    const linesCard = screen.getByText('Rechnungspositionen').closest('.invoice-card') as HTMLElement
+    const removeButton = within(linesCard).getByRole('button', { name: 'Position entfernen' })
+
+    expect(removeButton).toBeDisabled()
+    fireEvent.click(removeButton)
+    expect(within(linesCard).getByLabelText('Beschreibung Position 1')).toHaveValue('Webentwicklung')
+    expect(within(linesCard).getAllByRole('button', { name: 'Position entfernen' })).toHaveLength(1)
+  })
+
+  it('speichert Status, Fälligkeitsdatum und Steuersatz und berechnet die Summen neu', async () => {
+    const user = await openEditFirst()
+    await user.selectOptions(screen.getByLabelText('Status'), 'paid')
+    fireEvent.change(screen.getByLabelText('Fälligkeitsdatum'), { target: { value: '2026-03-15' } })
+    fireEvent.change(screen.getByLabelText('Steuersatz (%)'), { target: { value: '7' } })
+
+    // Sofortige Vorschau der Zusammenfassung im Formular
+    expect(screen.getByText('Umsatzsteuer 7%')).toBeInTheDocument()
+    expect(screen.getByText('14,00 €')).toBeInTheDocument()
+    expect(screen.getByText('214,00 €')).toBeInTheDocument()
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Änderungen speichern' }).closest('form')!)
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Änderungen speichern' })).toBeNull())
+    expect(await screen.findByText('Bezahlt')).toBeInTheDocument()
+    expect(screen.getByText('15.3.2026')).toBeInTheDocument()
+    expect(screen.getByText('Umsatzsteuer (7%)')).toBeInTheDocument()
+    expect(screen.getByText('214,00 €')).toBeInTheDocument()
+  })
+
+  it('verwirft Änderungen und kehrt mit „Zurück zur Rechnung“ ins Detail zurück', async () => {
+    const user = userEvent.setup()
+    renderManager(db)
+    await expectListLoaded()
+
+    await user.click(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' }))
+    await waitFor(() => expect(screen.getByText('Musterstraße 1 / 12345 Musterstadt')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Rechnung bearbeiten · RE-2026-0001/ })).toBeInTheDocument())
+
+    // Der zusätzliche Link unter der Überschrift ist entfernt; es gibt nur die
+    // eine Aktion in den Kopfaktionen.
+    const header = screen.getByRole('heading', { name: /Rechnung bearbeiten/ }).closest('.invoice-form-header') as HTMLElement
+    expect(within(header).getAllByRole('button', { name: 'Zurück zur Rechnung' })).toHaveLength(1)
+    expect(within(header).queryByRole('button', { name: 'Abbrechen' })).toBeNull()
+    const headerCopy = header.querySelector('.invoice-form-header-copy') as HTMLElement
+    expect(within(headerCopy).queryByText('Zurück zur Rechnung')).toBeNull()
+
+    // Änderung eintragen, dann über den Kopf-Button verwerfen.
+    await user.clear(screen.getByLabelText('Beschreibung Position 1'))
+    await user.type(screen.getByLabelText('Beschreibung Position 1'), 'Geänderte Leistung')
+    expect(screen.getByLabelText('Beschreibung Position 1')).toHaveValue('Geänderte Leistung')
+
+    await user.click(screen.getByRole('button', { name: 'Zurück zur Rechnung' }))
+
+    await waitFor(() => expect(screen.getByText('Musterstraße 1 / 12345 Musterstadt')).toBeInTheDocument())
+    expect(screen.getByText('Webentwicklung')).toBeInTheDocument()
+    expect(screen.queryByText('Geänderte Leistung')).toBeNull()
+    expect(screen.queryByLabelText('Beschreibung Position 1')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Änderungen speichern' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument()
+  })
+
+  it('bricht beim Bearbeiten einer bestehenden Rechnung aus der Liste ins Detail zurück', async () => {
+    const user = await openEditFirst()
+    await user.clear(screen.getByLabelText('Beschreibung Position 1'))
+    await user.type(screen.getByLabelText('Beschreibung Position 1'), 'Geänderte Leistung')
+
+    await user.click(screen.getByRole('button', { name: 'Zurück zur Rechnung' }))
+
+    await waitFor(() => expect(screen.getByText('Musterstraße 1 / 12345 Musterstadt')).toBeInTheDocument())
+    expect(screen.getByText('Webentwicklung')).toBeInTheDocument()
+    expect(screen.queryByText('Geänderte Leistung')).toBeNull()
+    expect(screen.queryByLabelText('Beschreibung Position 1')).toBeNull()
+  })
+
+  it('bricht bei einer neuen Rechnung mit „Abbrechen“ zur Übersicht zurück', async () => {
+    const user = userEvent.setup()
+    renderManager(db)
+    await expectListLoaded()
+
+    await user.click(screen.getByRole('button', { name: /Neue Rechnung/ }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Neue Rechnung' })).toBeInTheDocument())
+
+    await user.type(screen.getByLabelText(/Kundenname/), 'Neue Firma')
+    await user.type(screen.getByLabelText(/Beschreibung Position 1/), 'Testleistung')
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Zurück zur Rechnung' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Abbrechen' }))
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Rechnungen' })).toBeInTheDocument())
+    expect(screen.queryByLabelText(/Kundenname/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Rechnung speichern' })).toBeNull()
+    expect(db.invoices).toHaveLength(2)
+    expect(db.invoices.some(invoice => invoice.customer === 'Neue Firma')).toBe(false)
+  })
+
+  it('verwählt eine eigene Nummer bei Neuansicht', async () => {
+    const user = userEvent.setup()
+    renderManager(db)
+    await expectListLoaded()
+    await user.click(screen.getByRole('button', { name: /Neue Rechnung/ }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Neue Rechnung' })).toBeInTheDocument())
+
+    const numberInput = screen.getByLabelText(/Rechnungsnummer/) as HTMLInputElement
+    expect(numberInput).toHaveValue('')
+    await user.type(numberInput, 'RE-2026-0999')
+    await user.type(screen.getByLabelText(/Kundenname/), 'Neue Firma')
+    await user.type(screen.getByLabelText(/Kunden-E-Mail/), 'neu@beispiel.de')
+    await user.type(screen.getByLabelText(/Beschreibung Position 1/), 'Testleistung')
+    await user.type(screen.getByLabelText(/Menge Position 1/), '2')
+    await user.type(screen.getByLabelText(/Einzelpreis Position 1/), '10')
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Rechnung speichern' }).closest('form')!)
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Rechnung speichern' })).toBeNull())
+    expect(await screen.findByText('RE-2026-0999')).toBeInTheDocument()
+    expect(await screen.findByText('Neue Firma')).toBeInTheDocument()
+  })
+
+  it('generiert eine Rechnungsnummer, wenn kein Wert eingetragen wird', async () => {
+    const user = userEvent.setup()
+    renderManager(db)
+    await expectListLoaded()
+    await user.click(screen.getByRole('button', { name: /Neue Rechnung/ }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Neue Rechnung' })).toBeInTheDocument())
+
+    await user.type(screen.getByLabelText(/Kundenname/), 'Neue Firma')
+    await user.type(screen.getByLabelText(/Beschreibung Position 1/), 'Testleistung')
+    await user.type(screen.getByLabelText(/Menge Position 1/), '1')
+    await user.type(screen.getByLabelText(/Einzelpreis Position 1/), '5')
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Rechnung speichern' }).closest('form')!)
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Rechnung speichern' })).toBeNull())
+    const savedNumber = await screen.findByText(/^RE-\d{4}-\d{4}$/)
+    expect(savedNumber.textContent).toMatch(/^RE-\d{4}-\d{4}$/)
   })
 })

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import Settings from './Settings'
 import InvoiceManager from './InvoiceManager'
 import Customers from './Customers'
+import { uiStatusLabel, uiStatusClass } from './lib/statusLabels'
 
 type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue'
 type Invoice = {
@@ -52,13 +53,6 @@ const dateFormat = (value: string) => {
   if (!value) return '—'
   const date = new Date(`${value}T00:00:00`)
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('de-DE').format(date)
-}
-
-const statusLabel: Record<InvoiceStatus, string> = {
-  draft: 'Entwurf',
-  sent: 'Offen',
-  paid: 'Bezahlt',
-  overdue: 'Überfällig',
 }
 
 function ProdukteComingSoon() {
@@ -145,7 +139,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
   }, [supabase, userId])
 
   const filteredInvoices = useMemo(() => invoices.filter((invoice) =>
-    [invoice.number, invoice.customer, statusLabel[invoice.status]].join(' ').toLowerCase().includes(query.toLowerCase()),
+    [invoice.number, invoice.customer, uiStatusLabel(invoice.status)].join(' ').toLowerCase().includes(query.toLowerCase()),
   ), [invoices, query])
 
   // Summen werden pro Währung getrennt gebildet – ohne Umrechnung (Auftrag).
@@ -270,7 +264,7 @@ function Dashboard({ userEmail, userId, supabase, onSignOut }: DashboardProps) {
                       <td>{invoice.customer}</td>
                       <td className="muted-cell">{dateFormat(invoice.date)}</td>
                       <td className="amount-cell">{currencyFormat(invoice.gross, invoice.currency)}</td>
-                      <td><span className={`status status-${invoice.status === 'paid' ? 'paid' : invoice.status === 'overdue' ? 'late' : 'open'}`}><i />{statusLabel[invoice.status]}</span></td>
+                      <td><span className={`status ${uiStatusClass(invoice.status)}`}><i />{uiStatusLabel(invoice.status)}</span></td>
                     </tr>
                   ))}
                   {!loading && !error && filteredInvoices.length === 0 && (

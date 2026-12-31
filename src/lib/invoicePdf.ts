@@ -30,39 +30,55 @@ export const fmtDate = (value?: string | null) => {
 
 const STATUS_LABEL: Record<InvoiceStatus, string> = { draft: 'Entwurf', sent: 'Gesendet', paid: 'Bezahlt', overdue: 'Überfällig' }
 const STATUS_CLASS: Record<InvoiceStatus, string> = { draft: 'status-draft', sent: 'status-sent', paid: 'status-paid', overdue: 'status-overdue' }
+
+// Nur fuer die Bildschirm-Vorschau in InvoiceManager (badge) - nicht fuer das PDF.
+// Das PDF enthaelst bewusst keinen Zahlungsstatus.
 export const statusLabel = (status: string) => STATUS_LABEL[(status as InvoiceStatus)] ?? 'Offen'
 export const statusClass = (status: string) => STATUS_CLASS[(status as InvoiceStatus)] ?? 'status-open'
 
-// Ein eingebetteter TrueType-Font (DejaVu Sans) ist Pflicht, damit Nicht-Latin-1
-// Zeichen wie 'zł', 'Kč' und '€' im PDF korrekt erscheinen (Standard-Helvetica
-// setzt sie auf Code-Fehler oder lässt '€' weg).
-const FONT_FILE = 'DejaVuSans.ttf'
-let fontData: Promise<string> | null = null
+// Ein eingebetteter TrueType-Font (Inter Variable, Regular 400 und Bold 700)
+// ist Pflicht, damit Nicht-Latin-1 Zeichen wie 'zł', 'Kč' und '€' im PDF
+// korrekt erscheinen (jsPDF-Standard-Helvetica setzt sie auf Code-Fehler oder
+// lässt '€' fehlen). Die Schrift liegt gebündelt im Modul – keine externe
+// Abhängigkeit beim Download.
+const FONT_FILE = 'Inter-VF.ttf'
+const BOLD_FILE = 'Inter-Bold.ttf'
+let fontData: Promise<{ regular: string; bold: string }> | null = null
 
-function fontBase64(): Promise<string> {
+function fontBase64(): Promise<{ regular: string; bold: string }> {
   if (!fontData) {
     fontData = (async () => {
-      // Font liegt im Bundle; kein Netzwerk-/Pfadzugriff beim PDF-Download.
-      const { INVOICE_FONT_B64 } = await import('./invoiceFont')
-      return INVOICE_FONT_B64
+      const { INVOICE_FONT_B64, INVOICE_FONT_BOLD_B64 } = await import('./invoiceFont')
+      // Regular = Variable (400), Bold = separate statische TTF (700).
+      // jsPDF kann Variable Fonts nicht instanziieren; ohne separate Bold-TTF
+      // waere "bold" optisch identisch zu "normal".
+      return { regular: INVOICE_FONT_B64, bold: INVOICE_FONT_BOLD_B64 }
     })()
   }
   return fontData
 }
 
 /**
- * Registriert den TTF-Font in einem jsPDF-Dokument. addFont ist dokument-spezifisch,
- * daher pro Dokument aufrufen; die (umgewandelten) Bytes werden nur einmal gecacht.
+ * Registriert die TTF-Fonts in einem jsPDF-Dokument. addFont ist dokument-
+ * spezifisch, daher pro Dokument aufrufen; die (umgewandelten) Bytes werden
+ * nur einmal gecacht.
  */
-async function registerPdfFont(doc: JsPDF) {
-  const base64 = await fontBase64()
-  doc.addFileToVFS(FONT_FILE, base64)
-  doc.addFont(FONT_FILE, 'DejaVu', 'normal')
-  doc.setFont('DejaVu', 'normal')
+async function registerPdfFonts(doc: JsPDF) {
+  const { regular, bold } = await fontBase64()
+  // Regular = Variable (400), Bold = separate statische TTF (700). Beide
+  // werden als eigene Ressourcen eingebettet, damit "bold" echte Fett-Glyphs
+  // verwendet.
+  doc.addFileToVFS(FONT_FILE, regular)
+  doc.addFileToVFS(BOLD_FILE, bold)
+  doc.addFont(FONT_FILE, 'Inter', 'normal')
+  doc.addFont(BOLD_FILE, 'Inter', 'bold')
+  doc.setFont('Inter', 'normal')
 }
 
-// Erzeugt ein PDF der fertigen Rechnung. Blöcke werden seitenweise fortgesetzt,
-// sodass viele Positionen nie abgeschnitten werden.
+/**
+ * Erzeugt ein PDF der fertigen Rechnung. Blöcke werden seitenweise fortgesetzt,
+ * sodass viele Positionen nie abgeschnitten werden.
+ */
 export async function buildPdf(data: PaperData) {
   const { invoice, profile, customerName, customerAddress, customerEmail, lines, subtotal, taxAmount, total, notes } = data
   const currency = data.invoice.currency || 'EUR'
@@ -72,7 +88,6 @@ export async function buildPdf(data: PaperData) {
   const margin = 42
   const right = pageWidth - margin
   const contentWidth = right - margin
-  const statusText = `Status: ${statusLabel(invoice.status)}`
   const paymentTerms = profile?.payment_terms || 'Zahlbar innerhalb der vereinbarten Frist.'
   const taxLine = [
     profile?.tax_number ? `Steuernummer: ${profile.tax_number}` : '',
@@ -80,89 +95,89 @@ export async function buildPdf(data: PaperData) {
   ].filter(Boolean).join(' · ')
   let y = 52
 
-  await registerPdfFont(doc)
+  await registerPdfFonts(doc)
 
-  const setFont = (size: number, bold = false) => { doc.setFont('DejaVu', bold ? 'bold' : 'normal'); doc.setFontSize(size) }
+  const setFont = (size: number, bold = false) => { doc.setFont('Inter', bold ? 'bold' : 'normal'); doc.setFontSize(size) }
+  // Alle Texte sind ausschliesslich schwarz. Eine zentrale Konstante stellt das
+  // sicher, damit keine lila/blaue/restliche Farbakzente entstehen koennen.
+  const BLACK: [number, number, number] = [0, 0, 0]
   const text = (
     value: string,
     x: number,
     yy: number,
     size = 9,
     bold = false,
-    color: [number, number, number] = [40, 45, 60],
     align: 'left' | 'center' | 'right' = 'left',
   ) => {
     setFont(size, bold)
-    doc.setTextColor(color[0], color[1], color[2])
+    doc.setTextColor(BLACK[0], BLACK[1], BLACK[2])
     doc.text(value, x, yy, { align })
   }
   const drawRunningHeader = () => {
-    text(profile?.company_name || profile?.name || 'Absender', margin, 44, 9, true, [60, 66, 84])
-    text(`Rechnung ${invoice.number}`, right, 44, 8, false, [120, 126, 142], 'right')
-    doc.setDrawColor(214, 219, 230)
+    text(profile?.company_name || profile?.name || 'Absender', margin, 44, 9, true)
+    text(`Rechnung ${invoice.number}`, right, 44, 8, false, 'right')
+    doc.setDrawColor(0, 0, 0)
     doc.setLineWidth(0.8)
     doc.line(margin, 54, right, 54)
     y = 74
   }
   const drawTableHeader = (startY: number) => {
     const headerHeight = 24
-    doc.setFillColor(246, 247, 251)
-    doc.rect(margin, startY, contentWidth, headerHeight, 'F')
-    doc.setDrawColor(214, 219, 230)
+    // Keine Hintergrundflaeche: Kopfzeile ist weiss.
+    doc.setDrawColor(0, 0, 0)
+    doc.setLineWidth(0.8)
+    doc.line(margin, startY, right, startY)
     doc.line(margin, startY + headerHeight, right, startY + headerHeight)
-    text('BESCHREIBUNG', margin + 10, startY + 16, 8, true, [110, 116, 134])
-    text('MENGE', margin + 230, startY + 16, 8, true, [110, 116, 134], 'right')
-    text('EINZELPREIS', right - 190, startY + 16, 8, true, [110, 116, 134], 'right')
-    text('BETRAG', right - 10, startY + 16, 8, true, [110, 116, 134], 'right')
+    text('BESCHREIBUNG', margin + 10, startY + 16, 8, true)
+    text('MENGE', margin + 230, startY + 16, 8, true, 'right')
+    text('EINZELPREIS', right - 190, startY + 16, 8, true, 'right')
+    text('BETRAG', right - 10, startY + 16, 8, true, 'right')
     return startY + headerHeight
   }
 
   // Kopfzeile: Firmenangaben und Rechnungsdokument.
   const brandX = margin
-  text(profile?.company_name || profile?.name || 'Absender', brandX, y + 10, 17, true, [32, 36, 52])
+  text(profile?.company_name || profile?.name || 'Absender', brandX, y + 10, 17, true)
   const logicalAddressLines = addressLines(profile?.seller_address)
   let infoY = y + 26
   logicalAddressLines.forEach(line => {
     const wrapped = doc.splitTextToSize(line, 310) as string[]
-    wrapped.forEach((part, index) => text(part, brandX, infoY + index * 12, 8.5, false, [95, 101, 118]))
+    wrapped.forEach((part, index) => text(part, brandX, infoY + index * 12, 8.5))
     infoY += Math.max(wrapped.length, 1) * 12
   })
   const contact = [profile?.email, profile?.phone].filter(Boolean).join(' · ')
-  if (contact) text(contact, brandX, infoY, 8.5, false, [95, 101, 118])
-  if (taxLine) text(taxLine, brandX, infoY + 12, 8.5, false, [120, 126, 142])
+  if (contact) text(contact, brandX, infoY, 8.5)
+  if (taxLine) text(taxLine, brandX, infoY + 12, 8.5)
 
-  text('RECHNUNG', right, y + 4, 9, true, [81, 75, 192], 'right')
-  text(invoice.number, right, y + 30, 22, true, [32, 36, 52], 'right')
-  setFont(8.5, true)
-  const statusWidth = doc.getTextWidth(statusText) + 20
-  doc.setFillColor(244, 242, 255)
-  doc.roundedRect(right - statusWidth, y + 42, statusWidth, 20, 10, 10, 'F')
-  text(statusText, right - statusWidth / 2, y + 56, 8.5, true, [81, 75, 192], 'center')
+  // Rechnungsnummer: 20 pt, schwarz, rechtsbuendig am Rand, ohne Akzentlinie.
+  text('RECHNUNG', right, y + 2, 9, true, 'right')
+  text(invoice.number, right, y + 38, 20, true, 'right')
 
-  doc.setDrawColor(214, 219, 230)
-  doc.line(margin, y + 80, right, y + 80)
-  y += 104
+  doc.setDrawColor(0, 0, 0)
+  doc.setLineWidth(0.8)
+  doc.line(margin, y + 86, right, y + 86)
+  y += 108
 
   // Empfänger links, Rechnungsdetails rechts.
-  text('RECHNUNGSEEMPFÄNGER', margin, y, 8, true, [120, 126, 142])
+  text('RECHNUNGSEEMPFÄNGER', margin, y, 9, true)
   let recipientY = y + 18
-  text(customerName, margin, recipientY, 11, true, [35, 40, 55])
+  text(customerName, margin, recipientY, 9)
   recipientY += 18
   const customerLines = doc.splitTextToSize(customerAddress || '—', 260) as string[]
-  customerLines.forEach((line, index) => text(line, margin, recipientY + index * 12, 9, false, [90, 96, 112]))
+  customerLines.forEach((line, index) => text(line, margin, recipientY + index * 12, 9))
   recipientY += Math.max(customerLines.length, 1) * 12 + 6
-  if (customerEmail) text(customerEmail, margin, recipientY, 9, false, [90, 96, 112])
+  if (customerEmail) text(customerEmail, margin, recipientY, 9)
 
   const detailX = right - 230
-  text('RECHNUNGSDETAILS', detailX, y, 8, true, [120, 126, 142])
+  text('RECHNUNGSDETAILS', detailX, y, 9, true)
   const details = [
     ['Rechnungsdatum', fmtDate(invoice.date)],
     ['Fällig am', fmtDate(invoice.due_date)],
     ['Positionen', String(lines.length)],
   ]
   details.forEach(([label, value], index) => {
-    text(label, detailX, y + 18 + index * 20, 8.5, false, [120, 126, 142])
-    text(value, right, y + 18 + index * 20, 9.5, true, [40, 45, 60], 'right')
+    text(label, detailX, y + 18 + index * 20, 8.5)
+    text(value, right, y + 18 + index * 20, 9.5, true, 'right')
   })
 
   const tableTop = Math.max(recipientY + 46, 250)
@@ -172,7 +187,7 @@ export async function buildPdf(data: PaperData) {
   const colPrice = right - 190
   const colAmount = right
 
-  lines.forEach((line, index) => {
+  lines.forEach((line) => {
     const amount = line.line_net ?? round(line.quantity * line.unit_price)
     const descriptionLines = doc.splitTextToSize(line.description || '—', colQty - margin - 24) as string[]
     const rowHeight = Math.max(24, descriptionLines.length * 13 + 16)
@@ -182,15 +197,13 @@ export async function buildPdf(data: PaperData) {
       drawRunningHeader()
       y = drawTableHeader(y + 12)
     }
-    if (index % 2 === 0) {
-      doc.setFillColor(252, 252, 254)
-      doc.rect(margin, y, contentWidth, rowHeight, 'F')
-    }
-    descriptionLines.forEach((part, partIndex) => text(part, margin + 10, y + 16 + partIndex * 13, 9.5, false, [45, 50, 65]))
-    text(String(line.quantity), colQty, y + 16, 9.5, false, [45, 50, 65], 'right')
-    text(money(line.unit_price, currency), colPrice, y + 16, 9.5, false, [45, 50, 65], 'right')
-    text(money(amount, currency), colAmount - 10, y + 16, 9.5, true, [35, 40, 55], 'right')
-    doc.setDrawColor(228, 231, 239)
+    // Keine Farb-/Grauflaeche mehr: Zeilenfolie ist weiss.
+    descriptionLines.forEach((part, partIndex) => text(part, margin + 10, y + 16 + partIndex * 13, 9.5))
+    text(String(line.quantity), colQty, y + 16, 9.5, false, 'right')
+    text(money(line.unit_price, currency), colPrice, y + 16, 9.5, false, 'right')
+    text(money(amount, currency), colAmount - 10, y + 16, 9.5, true, 'right')
+    doc.setDrawColor(0, 0, 0)
+    doc.setLineWidth(0.8)
     doc.line(margin, y + rowHeight, right, y + rowHeight)
     y += rowHeight + 8
   })
@@ -208,46 +221,49 @@ export async function buildPdf(data: PaperData) {
   const startY = y + 18
   const noteLines = notes ? doc.splitTextToSize(notes, notesWidth) as string[] : []
   const noteBottom = startY + 18 + Math.max(noteLines.length, 0) * 12
+  // Hinweise: schwarz, ohne Hintergrundflaeche.
   if (notes) {
-    text('HINWEISE', margin, startY, 8, true, [120, 126, 142])
+    text('HINWEISE', margin, startY, 8, true)
     const noteY = startY + 18
     noteLines.forEach((line, index) => {
       if (noteY + index * 12 > pageHeight - 120) return
-      text(line, margin, noteY + index * 12, 9, false, [90, 96, 112])
+      text(line, margin, noteY + index * 12, 9)
     })
   }
 
-  doc.setFillColor(255, 255, 255)
-  doc.rect(totalsX, startY, totalsWidth, 112, 'F')
-  doc.setDrawColor(220, 224, 232)
-  doc.rect(totalsX, startY, totalsWidth, 112, 'S')
-  let totalsY = startY + 20
-  text('Netto', totalsX + 16, totalsY, 9.5, false, [95, 101, 118])
-  text(money(subtotal, currency), right - 16, totalsY, 9.5, false, [45, 50, 65], 'right')
-  totalsY += 18
-  text(`Umsatzsteuer (${data.taxRate}%)`, totalsX + 16, totalsY, 9.5, false, [95, 101, 118])
-  text(money(taxAmount, currency), right - 16, totalsY, 9.5, false, [45, 50, 65], 'right')
-  doc.setFillColor(255, 255, 255)
-  doc.rect(totalsX, startY + 70, totalsWidth, 42, 'F')
-  doc.setDrawColor(214, 219, 230)
-  doc.setLineWidth(0.8)
-  doc.line(totalsX, startY + 70, totalsX + totalsWidth, startY + 70)
-  text('Gesamt', totalsX + 16, startY + 96, 13, true, [32, 36, 52])
-  text(money(total, currency), right - 16, startY + 96, 13, true, [32, 36, 52], 'right')
+  // Summenbereich: keine Hintergrundflaeche, kein farbiger Rahmen.
+  // Netto/Umsatzsteuer normal (10 pt), Gesamt fett 13 pt – alles schwarz.
+  // Gesamt steht direkt unter Umsatzsteuer, getrennt durch eine dünne
+  // schwarze Trennlinie.
+  let totalsY = startY + 22
+  text('Netto', totalsX + 18, totalsY, 10)
+  text(money(subtotal, currency), right - 18, totalsY, 10, false, 'right')
+  totalsY += 22
+  text(`Umsatzsteuer (${data.taxRate}%)`, totalsX + 18, totalsY, 10)
+  text(money(taxAmount, currency), right - 18, totalsY, 10, false, 'right')
+  // Dünne schwarze Trennlinie zwischen Umsatzsteuer und Gesamt.
+  const totalRuleY = startY + 64
+  doc.setDrawColor(0, 0, 0)
+  doc.setLineWidth(0.4)
+  doc.line(totalsX, totalRuleY, totalsX + totalsWidth, totalRuleY)
+  // Gesamtsumme: 13 pt, fett, schwarz, direkt unter der Trennlinie.
+  text('Gesamt', totalsX + 18, startY + 88, 13, true)
+  text(money(total, currency), right - 18, startY + 88, 13, true, 'right')
 
-  // Fußbereich: Zahlungsbedingungen, Bankverbindung und Quellenangabe.
-  // 180 pt unter dem niedrigsten Inhalt, aber nie näher als 52 pt am Seitenrand.
+  // Footer: schwarz, Trennlinie schwarz.
+  // 180 pt unter dem niedrigsten Inhalt, aber nie naeher als 52 pt am Seitenrand.
   const totalsBottom = startY + 112
   const footerY = Math.min(pageHeight - 52, Math.max(totalsBottom, noteBottom) + 180)
-  doc.setDrawColor(214, 219, 230)
+  doc.setDrawColor(0, 0, 0)
+  doc.setLineWidth(0.8)
   doc.line(margin, footerY - 20, right, footerY - 20)
-  text('Zahlungsbedingungen', margin, footerY, 8, true, [120, 126, 142])
+  text('Zahlungsbedingungen', margin, footerY, 8, true)
   const termLines = doc.splitTextToSize(paymentTerms, contentWidth * 0.55) as string[]
-  termLines.forEach((line, index) => text(line, margin, footerY + 15 + index * 12, 9, false, [90, 96, 112]))
+  termLines.forEach((line, index) => text(line, margin, footerY + 15 + index * 12, 9))
   const bankX = right - 240
   if (profile?.iban) {
-    text('Bankverbindung', bankX, footerY, 8, true, [120, 126, 142])
-    text(`IBAN: ${profile.iban}`, bankX, footerY + 15, 9, false, [90, 96, 112])
+    text('Bankverbindung', bankX, footerY, 8, true)
+    text(`IBAN: ${profile.iban}`, bankX, footerY + 15, 9)
   }
 
   return doc

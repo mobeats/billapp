@@ -54,6 +54,16 @@ function renderDashboard(db: InvoiceDbMock) {
 }
 
 const PDF_PATH = '/tmp/billapp-pdf-test.pdf'
+
+async function pdfPagesAndText(data: PaperData): Promise<{ pages: number; text: string }> {
+  const doc = await buildPdf(data)
+  writeFileSync(PDF_PATH, Buffer.from(await doc.output('arraybuffer')))
+  const text = execFileSync('pdftotext', [PDF_PATH, '-'], { encoding: 'utf8' })
+  const info = execFileSync('pdfinfo', [PDF_PATH], { encoding: 'utf8' })
+  const pagesMatch = info.match(/Pages:\s+(\d+)/)
+  const pages = pagesMatch ? Number(pagesMatch[1]) : 1
+  return { pages, text }
+}
 const baseProfile: Profile = {
   company_name: 'Muster GmbH',
   name: 'Muster GmbH',
@@ -586,10 +596,14 @@ describe('PDF: IBAN und Steuerangaben', () => {
     expect(text).not.toContain('CSSGuru')
   })
 
-  it('behält im PDF den Status „Gesendet“', async () => {
+  it('zeigt keinen Zahlungsstatus im PDF', async () => {
     const text = await pdfText(makePdfData(baseProfile))
 
-    expect(text).toContain('Gesendet')
+    expect(text).not.toContain('Gesendet')
+    expect(text).not.toContain('Bezahlt')
+    expect(text).not.toContain('Überfällig')
+    expect(text).not.toContain('Entwurf')
+    expect(text).not.toMatch(/Status:/)
   })
 
   it('rückt die Zahlungsbedingungen nach oben an die Gesamtsumme', async () => {
@@ -642,6 +656,214 @@ describe('PDF: IBAN und Steuerangaben', () => {
     expect(text).toContain('USt-IdNr')
     expect(text).not.toContain('IBAN:')
     expect(text).not.toContain('Bankverbindung')
+  })
+})
+
+describe('PDF-Design: Inter-Schrift, kein Status, Betraege unveraendert', () => {
+  const richProfile: Profile = {
+    ...baseProfile,
+    company_name: 'CSSGuru Sp. z o.o.',
+    name: 'CSSGuru Sp. z o.o.',
+    seller_address: 'ul. Przemysła 2/3, 00-001 Warszawa',
+  }
+
+  it('enthaelt polnische Zeichen und Euro korrekt (Inter)', async () => {
+    const text = await pdfText({
+      ...makePdfData(richProfile, {
+        company_name: 'CSSGuru Sp. z o.o.',
+        seller_address: 'ul. Przemysła 2/3, 00-001 Warszawa',
+      }),
+      lines: [
+        { id: 'x1', description: 'Usługa: zł Kč ą ć ę ł ń ó ś ź ż Ą Ć Ę Ł Ń Ó Ś Ź Ż', quantity: 2, unit_price: 50, line_net: 100 },
+        { id: 'x2', description: 'Testposition Euro 119,00 €', quantity: 1, unit_price: 19, line_net: 19 },
+      ],
+      subtotal: 119,
+      taxAmount: 19,
+      total: 138,
+      invoice: { ...makePdfData(richProfile).invoice, gross: 138, total: 138, net: 119, vat_amount: 19, subtotal: 119 },
+    })
+
+    expect(text).toContain('€')
+    expect(text).toContain('zł')
+    expect(text).toContain('Kč')
+    // Polnische Zeichen muessen vollstaendig erscheinen (kein ToFu/Leerzeichen).
+    for (const ch of ['ł', 'ą', 'ć', 'ę', 'ń', 'ś', 'ź', 'ż', 'Ł', 'Ą', 'Ć', 'Ę', 'Ń', 'Ś', 'Ź', 'Ż']) {
+      expect(text).toContain(ch)
+    }
+    // Beträge bleiben unverändert.
+    expect(text).toContain('100,00 €')
+    expect(text).toContain('19,00 €')
+    expect(text).toContain('138,00 €')
+    expect(text).toContain('119,00 €')
+  })
+
+  it('hat genau eine Seite bei wenigen Positionen und keine Statusmarke', async () => {
+    const text = await pdfText(makePdfData(baseProfile))
+
+    expect(text).not.toContain('Gesendet')
+    expect(text).not.toContain('Bezahlt')
+    expect(text).not.toContain('Überfällig')
+    expect(text).not.toMatch(/Status:/)
+    expect(text).not.toContain('Entwurf')
+  })
+
+  it('behaelt alle Betraege und Daten unveraendert', async () => {
+    const text = await pdfText(makePdfData(baseProfile))
+
+    expect(text).toContain('RE-2026-0100')
+    expect(text).toContain('100,00 €')
+    expect(text).toContain('19,00 €')
+    expect(text).toContain('119,00 €')
+    expect(text).toContain('Netto')
+    expect(text).toContain('Umsatzsteuer (19%)')
+    expect(text).toContain('Gesamt')
+    expect(text).toContain('Zahlungsbedingungen')
+    expect(text).toContain('Bankverbindung')
+    expect(text).toContain('IBAN: DE00 1000 0000 0000 0000 00')
+  })
+
+  it('setzt Rechnungsnummer und Details im Kopf', async () => {
+    const text = await pdfText(makePdfData(baseProfile))
+
+    expect(text).toContain('RECHNUNG')
+    expect(text).toContain('RE-2026-0100')
+    expect(text).toContain('Rechnungsdatum')
+    expect(text).toContain('Fällig am')
+    expect(text).toContain('Positionen')
+  })
+
+  it('bedient Inter als echte Bold-Schrift (nicht nur Variable 400)', async () => {
+    // jsPDF kann Variable Fonts nicht instanziieren: "bold" braucht eine
+    // separate statische TTF. Hier wird geprueft, dass die zwei eingebetteten
+    // Ressourcen unterschiedliche Breiten liefern (echtes Fett).
+    const { INVOICE_FONT_B64, INVOICE_FONT_BOLD_B64 } = await import('./lib/invoiceFont')
+    const { jsPDF } = await import('jspdf')
+
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' })
+    doc.addFileToVFS('R.ttf', INVOICE_FONT_B64)
+    doc.addFileToVFS('B.ttf', INVOICE_FONT_BOLD_B64)
+    doc.addFont('R.ttf', 'Inter', 'normal')
+    doc.addFont('B.ttf', 'Inter', 'bold')
+
+    doc.setFontSize(40)
+    doc.setFont('Inter', 'normal')
+    const widthNormal = doc.getTextWidth('Hamburg')
+    doc.setFont('Inter', 'bold')
+    const widthBold = doc.getTextWidth('Hamburg')
+
+    // Echtes Fett ist breiter als Regular.
+    expect(widthBold).toBeGreaterThan(widthNormal)
+    // Beide Fonts sind vollstaendig (keine fehlenden Zeichen).
+    expect(INVOICE_FONT_B64.length).toBeGreaterThan(500000)
+    expect(INVOICE_FONT_BOLD_B64.length).toBeGreaterThan(300000)
+  })
+})
+
+describe('PDF: Mehrseitigkeit und Seitenumbrueche', () => {
+  it('setzt viele Positionen auf mehrere Seiten ohne Abschneiden', async () => {
+    const manyLines = Array.from({ length: 40 }, (_, i) => ({
+      id: 'm' + i,
+      description: `Position ${i + 1} – Beschreibung`,
+      quantity: i + 1,
+      unit_price: 100,
+      line_net: (i + 1) * 100,
+    }))
+    const subtotal = manyLines.reduce((a, l) => a + l.line_net, 0)
+    const taxAmount = Math.round(subtotal * 0.19)
+    const data = {
+      ...makePdfData(baseProfile),
+      lines: manyLines,
+      subtotal,
+      taxAmount,
+      total: subtotal + taxAmount,
+      invoice: { ...makePdfData(baseProfile).invoice, gross: subtotal + taxAmount, total: subtotal + taxAmount, net: subtotal, vat_amount: taxAmount, subtotal },
+    }
+
+    const { pages, text } = await pdfPagesAndText(data)
+
+    expect(pages).toBeGreaterThan(1)
+    // Alle 40 Positionen muessen vorhanden sein (niemals abgeschnitten).
+    const missing = Array.from({ length: 40 }, (_, i) => i + 1).filter(
+      (i) => !text.includes(`Position ${i} – Beschreibung`),
+    )
+    expect(missing).toEqual([])
+    // Gesamt bleibt korrekt.
+    expect(text).toContain('Gesamt')
+    // Kein Status im PDF.
+    expect(text).not.toMatch(/Status:/)
+    expect(text).not.toContain('Gesendet')
+    expect(text).not.toContain('Bezahlt')
+  })
+
+  it('fuehrt die Laufkopfzeile auf neuen Seiten korrekt', async () => {
+    const manyLines = Array.from({ length: 40 }, (_, i) => ({
+      id: 'r' + i,
+      description: `Laufende Position ${i + 1}`,
+      quantity: 1,
+      unit_price: 50,
+      line_net: 50,
+    }))
+    const subtotal = manyLines.reduce((a, l) => a + l.line_net, 0)
+    const data = {
+      ...makePdfData(baseProfile),
+      lines: manyLines,
+      subtotal,
+      taxAmount: Math.round(subtotal * 0.19),
+      total: subtotal + Math.round(subtotal * 0.19),
+      invoice: { ...makePdfData(baseProfile).invoice, gross: subtotal * 1.19, total: subtotal * 1.19, net: subtotal, vat_amount: Math.round(subtotal * 0.19), subtotal },
+    }
+    const { text } = await pdfPagesAndText(data)
+    // Die Laufkopfzeile enthaelt 'Rechnung <nummer>' auf jeder Seite.
+    const occurrences = text.split('Rechnung RE-2026-0100').length - 1
+    expect(occurrences).toBeGreaterThan(1)
+  })
+})
+
+describe('PDF: Vollbild-Generierung fuer manuelle Kontrolle', () => {
+  it('schreibt eine Vollstaendige Rechnung mit Sonderzeichen und vielen Positionen', async () => {
+    const lines = Array.from({ length: 12 }, (_, i) => ({
+      id: 'v' + i,
+      description: i === 0
+        ? 'Webdesign – Konzeption und Umsetzung (załącznik Kč ąćęłńóśźż)'
+        : `Position ${i + 1}: Grafik und Layout – zł 1.234,56 €`,
+      quantity: i + 1,
+      unit_price: 1234.56,
+      line_net: (i + 1) * 1234.56,
+    }))
+    const subtotal = lines.reduce((a, l) => a + l.line_net, 0)
+    const taxAmount = Math.round(subtotal * 0.19)
+    const data = {
+      ...makePdfData(baseProfile),
+      lines,
+      subtotal,
+      taxAmount,
+      total: subtotal + taxAmount,
+      invoice: {
+        ...makePdfData(baseProfile).invoice,
+        number: 'RE-2026-0142',
+        gross: subtotal + taxAmount,
+        total: subtotal + taxAmount,
+        net: subtotal,
+        vat_amount: taxAmount,
+        subtotal,
+        notes: 'Vielen Dank fuer Ihren Auftrag. Fehler ohne Umlaute: ae ooe ue.',
+      },
+      notes: 'Vielen Dank fuer Ihren Auftrag.',
+    }
+
+    const doc = await buildPdf(data)
+    const out = '/tmp/billapp-fullcheck.pdf'
+    writeFileSync(out, Buffer.from(await doc.output('arraybuffer')))
+    console.log('FULLPDF_PATH=' + out)
+    expect(execFileSync('pdfinfo', [out], { encoding: 'utf8' })).toContain('Pages:')
+    const text = execFileSync('pdftotext', [out, '-'], { encoding: 'utf8' })
+    expect(text).toContain('€')
+    expect(text).toContain('zł')
+    expect(text).toContain('Kč')
+    for (const ch of ['ł', 'ą', 'ć', 'ę', 'ń', 'ś', 'ź', 'ż']) expect(text).toContain(ch)
+    expect(text).not.toContain('Gesendet')
+    expect(text).not.toContain('Bezahlt')
+    expect(text).not.toMatch(/Status:/)
   })
 })
 

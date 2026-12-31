@@ -116,7 +116,7 @@ function Settings({ userId, userEmail, supabase }: Props) {
       </section>
       <section className="settings-section">
         <div className="settings-grid settings-grid-targets">
-          <label className="terms-goal">Standard-Zahlungsziel<input value={profile.payment_terms ?? ''} onChange={e => change('payment_terms', e.target.value)} placeholder="14 Tage" /></label>
+          <label className="terms-goal">Zahlungsbedingungen<input value={profile.payment_terms ?? ''} onChange={e => change('payment_terms', e.target.value)} placeholder="14 Tage" /></label>
         </div>
       </section>
       <div className="settings-actions"><button className="primary-button" type="submit" disabled={saving}>{saving ? 'Speichert …' : 'Einstellungen speichern'}</button></div>

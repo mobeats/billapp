@@ -2,16 +2,14 @@
  * Komponententests für „Mein Konto löschen" (src/DeleteAccountSection.tsx).
  *
  * Prüfte Szenarien:
- *   1. Dialog öffnet, Warnung und beide Eingabefelder sichtbar
- *   2. Button bleibt deaktiviert, solange Passwort fehlt oder LÖSCHEN nicht eingegeben ist
- *   3. Fehlende Bestätigung blockiert den Aufruf (kein Invoke)
- *   3b. Falsche Bestätigung (z. B. „loeschen") blockiert den Aufruf
- *   4. Erfolgreicher Ablauf: Invoke mit Passwort + LÖSCHEN, dann SignOut + onDeleted
- *   5. Falsches Passwort (401/403) zeigt Fehlermeldung, bleibt angemeldet, kein SignOut
- *   6. Netzwerkfehler (kein Invoke-Erfolg) zeigt Fehlermeldung
- *   7. Teilfall „Daten gelöscht, Konto nicht" (500/deletion_partial) wird deutlich angezeigt
- *   8. Abbrechen schließt den Dialog, leert die Felder, ruft nichts auf
- *   9. Es wird niemals eine Nutzer-ID als Berechtigungsgrundlage übergeben
+ *   1. Dialog öffnet, Warnung und das Passwortfeld sichtbar (kein „LÖSCHEN"-Feld)
+ *   2. Button bleibt deaktiviert, solange das Passwort fehlt
+ *   3. Erfolgreicher Ablauf: Invoke NUR mit Passwort (keine Bestätigung, keine Nutzer-ID), dann SignOut + onDeleted
+ *   4. Falsches Passwort (401/403) zeigt Fehlermeldung, bleibt angemeldet, kein SignOut
+ *   5. Netzwerkfehler (kein Invoke-Erfolg) zeigt Fehlermeldung
+ *   6. Teilfall „Daten gelöscht, Konto nicht" (500/deletion_partial) wird deutlich angezeigt
+ *   7. Abbrechen schließt den Dialog, leert die Felder, ruft nichts auf
+ *   8. Es wird niemals eine Nutzer-ID als Berechtigungsgrundlage übergeben
  *
  * Hinweis: Es findet KEINE echte Kontolöschung statt. Supabase wird durch einen
  * deterministischen Mock ersetzt; es gibt kein Netzwerk und keine echten Daten.
@@ -58,12 +56,9 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>) {
 
 async function fillAndSubmit(
   user: ReturnType<typeof userEvent.setup>,
-  opts: { password?: string; confirmation?: string },
+  opts: { password?: string },
 ) {
   if (opts.password) await user.type(screen.getByLabelText(/aktuelles Passwort/i), opts.password)
-  if (opts.confirmation !== undefined) {
-    await user.type(screen.getByLabelText(/zur Bestätigung/i), opts.confirmation)
-  }
   await user.click(screen.getByRole('button', { name: /konto endgültig löschen/i }))
 }
 
@@ -74,7 +69,7 @@ describe('Mein Konto löschen', () => {
     onDeleted = vi.fn()
   })
 
-  it('zeigt Warnung und beide Felder beim Öffnen', async () => {
+  it('zeigt Warnung und ein Passwortfeld beim Öffnen (kein LÖSCHEN-Feld)', async () => {
     const { supabase } = makeSupabase({})
     const user = userEvent.setup()
     render(createElement(DeleteAccountSection, { supabase, onDeleted }))
@@ -84,10 +79,10 @@ describe('Mein Konto löschen', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByText(/dauerhaft und endgültig/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/aktuelles Passwort/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/zur Bestätigung/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/zur Bestätigung/i)).not.toBeInTheDocument()
   })
 
-  it('hält den Absende-Button deaktiviert, bis Passwort und LÖSCHEN vorliegen', async () => {
+  it('hält den Absende-Button deaktiviert, bis das Passwort eingegeben ist', async () => {
     const { supabase } = makeSupabase({})
     const user = userEvent.setup()
     render(createElement(DeleteAccountSection, { supabase, onDeleted }))
@@ -95,34 +90,25 @@ describe('Mein Konto löschen', () => {
     await openDialog(user)
     const submit = screen.getByRole('button', { name: /konto endgültig löschen/i }) as HTMLButtonElement
 
-    // Nur Passwort ohne Bestätigung
-    await user.type(screen.getByLabelText(/aktuelles Passwort/i), PW)
     expect(submit).toBeDisabled()
 
-    // Nur Bestätigung ohne Passwort
-    await user.clear(screen.getByLabelText(/aktuelles Passwort/i))
-    await user.type(screen.getByLabelText(/zur Bestätigung/i), 'LÖSCHEN')
-    expect(submit).toBeDisabled()
-
-    // Beides vorhanden
     await user.type(screen.getByLabelText(/aktuelles Passwort/i), PW)
     expect(submit).toBeEnabled()
   })
 
-  it('ruft nichts auf, wenn die Bestätigung nicht exakt LÖSCHEN lautet', async () => {
+  it('ruft nichts auf, wenn das Passwort leer bleibt', async () => {
     const { supabase, invoke } = makeSupabase({})
     const user = userEvent.setup()
     render(createElement(DeleteAccountSection, { supabase, onDeleted }))
 
     await openDialog(user)
-    // Kleinschreibung / anderer Text: nicht ausreichend
-    await fillAndSubmit(user, { password: PW, confirmation: 'loeschen' })
+    await fillAndSubmit(user, {})
 
     await waitFor(() => expect(invoke).not.toHaveBeenCalled())
     expect(onDeleted).not.toHaveBeenCalled()
   })
 
-  it('löscht erfolgreich: Invoke ohne Nutzer-ID, dann Abmelden und Weiterleitung', async () => {
+  it('löscht erfolgreich: Invoke nur mit Passwort, dann Abmelden und Weiterleitung', async () => {
     let received: InvokeArgs | undefined
     const { supabase, invoke, signOut } = makeSupabase({
       onInvoke: (args) => {
@@ -134,12 +120,12 @@ describe('Mein Konto löschen', () => {
     render(createElement(DeleteAccountSection, { supabase, onDeleted }))
 
     await openDialog(user)
-    await fillAndSubmit(user, { password: PW, confirmation: 'LÖSCHEN' })
+    await fillAndSubmit(user, { password: PW })
 
     await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))
-    expect(received?.body).toEqual({ password: PW, confirmation: 'LÖSCHEN' })
-    // Kernsicherheit: KEINE Nutzer-ID im Request-Body
-    expect(Object.keys(received?.body as object)).toEqual(['password', 'confirmation'])
+    expect(received?.body).toEqual({ password: PW })
+    // Kernsicherheit: KEINE Bestätigung und KEINE Nutzer-ID im Request-Body
+    expect(Object.keys(received?.body as object)).toEqual(['password'])
 
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1))
     expect(onDeleted).toHaveBeenCalled()
@@ -151,7 +137,7 @@ describe('Mein Konto löschen', () => {
     render(createElement(DeleteAccountSection, { supabase, onDeleted }))
 
     await openDialog(user)
-    await fillAndSubmit(user, { password: 'falsch', confirmation: 'LÖSCHEN' })
+    await fillAndSubmit(user, { password: 'falsch' })
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/passwort ist nicht korrekt/i)
     expect(signOut).not.toHaveBeenCalled()
@@ -164,7 +150,7 @@ describe('Mein Konto löschen', () => {
     render(createElement(DeleteAccountSection, { supabase, onDeleted }))
 
     await openDialog(user)
-    await fillAndSubmit(user, { password: PW, confirmation: 'LÖSCHEN' })
+    await fillAndSubmit(user, { password: PW })
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/sitzung ist abgelaufen/i)
     expect(signOut).not.toHaveBeenCalled()
@@ -176,7 +162,7 @@ describe('Mein Konto löschen', () => {
     render(createElement(DeleteAccountSection, { supabase, onDeleted }))
 
     await openDialog(user)
-    await fillAndSubmit(user, { password: PW, confirmation: 'LÖSCHEN' })
+    await fillAndSubmit(user, { password: PW })
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/konnte nicht durchgeführt werden/i)
     expect(signOut).not.toHaveBeenCalled()
@@ -192,7 +178,7 @@ describe('Mein Konto löschen', () => {
     render(createElement(DeleteAccountSection, { supabase, onDeleted }))
 
     await openDialog(user)
-    await fillAndSubmit(user, { password: PW, confirmation: 'LÖSCHEN' })
+    await fillAndSubmit(user, { password: PW })
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Daten wurden gelöscht|Konto konnte aber nicht entfernt/i)
   })
@@ -204,7 +190,6 @@ describe('Mein Konto löschen', () => {
 
     await openDialog(user)
     await user.type(screen.getByLabelText(/aktuelles Passwort/i), PW)
-    await user.type(screen.getByLabelText(/zur Bestätigung/i), 'LÖSCHEN')
     await user.click(screen.getByRole('button', { name: /abbrechen/i }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

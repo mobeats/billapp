@@ -137,9 +137,15 @@ export async function buildPdf(data: PaperData) {
 
   // Kopfzeile: Firmenangaben und Rechnungsdokument.
   const brandX = margin
+  const brandName = (profile?.company_name || profile?.name || '').trim()
+  const contactPerson = profile?.name?.trim() ?? ''
+  const showContactPerson = Boolean(contactPerson) && contactPerson.toLowerCase() !== brandName.toLowerCase()
   text(profile?.company_name || profile?.name || 'Absender', brandX, y + 10, 17, true)
+  // Ansprechpartner direkt unter dem Firmennamen (nur wenn gesetzt und abweichend).
+  // Keine Bezeichnung „(Ansprechpartner)" anzeigen.
+  if (showContactPerson) text(contactPerson, brandX, y + 26, 8.5)
+  let infoY = showContactPerson ? y + 40 : y + 26
   const logicalAddressLines = addressLines(profile?.seller_address)
-  let infoY = y + 26
   logicalAddressLines.forEach(line => {
     const wrapped = doc.splitTextToSize(line, 310) as string[]
     wrapped.forEach((part, index) => text(part, brandX, infoY + index * 12, 8.5))

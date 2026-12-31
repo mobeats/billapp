@@ -77,7 +77,6 @@ describe('Settings – Mein Konto löschen', () => {
     await screen.findByRole('heading', { name: 'Firmendaten' })
     await user.click(await screen.findByRole('button', { name: 'Mein Konto löschen' }))
     await user.type(screen.getByLabelText(/aktuelles Passwort/i), 'pw')
-    await user.type(screen.getByLabelText(/zur Bestätigung/i), 'LÖSCHEN')
     await user.click(screen.getByRole('button', { name: /konto endgültig löschen/i }))
 
     await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1))

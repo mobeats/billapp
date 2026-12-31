@@ -32,8 +32,6 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
-const ALLOWED_CONFIRMATION = 'LÖSCHEN'
-
 // --- CORS: ausschließlich die Billapp-Domains -------------------------------
 const ALLOWED_ORIGINS = new Set(['https://billapp.de', 'https://www.billapp.de'])
 
@@ -173,8 +171,8 @@ Deno.serve(async (req) => {
       return json(fail('server_misconfigured', GENERIC_ERROR), 500, cors)
     }
 
-    // 2. Request-Body lesen (nur Passwort + Bestätigung; KEINE Nutzer-ID).
-    let body: { password?: unknown; confirmation?: unknown }
+    // 2. Request-Body lesen (nur Passwort; KEINE Nutzer-ID, KEIN Bestätigungswort).
+    let body: { password?: unknown }
     try {
       body = await req.json()
     } catch {
@@ -182,13 +180,9 @@ Deno.serve(async (req) => {
     }
 
     const password = typeof body.password === 'string' ? body.password : ''
-    const confirmation = typeof body.confirmation === 'string' ? body.confirmation : ''
 
     if (!password) {
       return json(fail('missing_password', 'Bitte gib dein aktuelles Passwort ein.'), 422, cors)
-    }
-    if (confirmation !== ALLOWED_CONFIRMATION) {
-      return json(fail('missing_confirmation', `Bitte schreibe ${ALLOWED_CONFIRMATION} zur Bestätigung.`), 422, cors)
     }
 
     const clientIp = getClientIp(req)

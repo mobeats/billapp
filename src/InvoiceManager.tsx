@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { buildPdf, fmtDate, statusClass, statusLabel, type Invoice, type InvoiceStatus, type Line, type PaperData, type Profile } from './lib/invoicePdf'
+import { buildPdf, fmtDate, type Invoice, type InvoiceStatus, type Line, type PaperData, type Profile } from './lib/invoicePdf'
 import { addressLines } from './lib/address'
 import { money as formatMoney } from './lib/currencies'
 import { uiStatusLabel, uiStatusClass } from './lib/statusLabels'
@@ -564,6 +564,7 @@ function InvoicePaper({ data }: { data: PaperData }) {
         <div className="invoice-paper-brand">
           <div className="invoice-paper-company">
             <h1 className="invoice-paper-company-name">{brand}</h1>
+            {profile?.name?.trim() && profile.name.trim().toLowerCase() !== (profile.company_name || '').trim().toLowerCase() ? <p>{profile.name}</p> : null}
             {companyAddressLines.map((line, index) => (
               <p key={`${index}-${line}`} className="invoice-paper-company-address">{line}</p>
             ))}
@@ -576,7 +577,6 @@ function InvoicePaper({ data }: { data: PaperData }) {
         <div className="invoice-paper-document">
           <p className="invoice-paper-kicker">Rechnung</p>
           <h2 className="invoice-paper-number">{invoice.number}</h2>
-          <span className={`invoice-paper-status status ${statusClass(invoice.status)}`}>{statusLabel(invoice.status)}</span>
         </div>
       </header>
 

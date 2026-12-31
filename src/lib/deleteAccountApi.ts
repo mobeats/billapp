@@ -13,29 +13,24 @@ export type DeleteAccountResult =
  *
  * Erwartete Edge Function: `delete-account`
  *  - Authorization: Bearer <Session-Token> (supabase-js hängt das automatisch an)
- *  - Request: { password: string; confirmation: string }
+ *  - Request: { password: string }
  *  - Response 200: { ok: true }
  *  - Response 4xx/5xx: { code, message }
  */
 const FUNCTION_NAME = 'delete-account'
 // Supabase-JS lädt die Funktion automatisch unter /functions/v1/<name>.
-const ALLOWED_CONFIRMATION = 'LÖSCHEN'
 
 export async function requestDeleteAccount(
   supabase: SupabaseClient,
   password: string,
-  confirmation: string,
 ): Promise<DeleteAccountResult> {
   if (!password) {
     return { ok: false, code: 'missing_password', message: 'Bitte gib dein aktuelles Passwort ein.' }
   }
-  if (confirmation !== ALLOWED_CONFIRMATION) {
-    return { ok: false, code: 'missing_confirmation', message: `Bitte schreibe ${ALLOWED_CONFIRMATION} zur Bestätigung.` }
-  }
 
   try {
     const { data, error } = await supabase.functions.invoke(FUNCTION_NAME, {
-      body: { password, confirmation },
+      body: { password },
     })
     if (error) {
       // supabase-js wirft bei HTTP-Fehlern einen FunctionError (mit Context/Cause)

@@ -11,7 +11,6 @@ type Props = {
 export default function DeleteAccountSection({ supabase, onDeleted }: Props) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [password, setPassword] = useState('')
-  const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const passwordRef = useRef<HTMLInputElement>(null)
@@ -21,7 +20,6 @@ export default function DeleteAccountSection({ supabase, onDeleted }: Props) {
     if (busy) return
     setDialogOpen(false)
     setPassword('')
-    setConfirmation('')
     setError('')
   }, [busy])
 
@@ -47,7 +45,7 @@ export default function DeleteAccountSection({ supabase, onDeleted }: Props) {
     setError('')
     setBusy(true)
     try {
-      const result: DeleteAccountResult = await requestDeleteAccount(supabase, password, confirmation)
+      const result: DeleteAccountResult = await requestDeleteAccount(supabase, password)
       if (!result.ok) {
         setError(result.message)
         setBusy(false)
@@ -62,8 +60,6 @@ export default function DeleteAccountSection({ supabase, onDeleted }: Props) {
       setBusy(false)
     }
   }
-
-  const confirmationMatches = confirmation === 'LÖSCHEN'
 
   return (
     <section className="settings-section delete-account-section" aria-labelledby="delete-account-title">
@@ -101,20 +97,6 @@ export default function DeleteAccountSection({ supabase, onDeleted }: Props) {
               />
             </label>
 
-            <label className="delete-confirm-field">
-              <span>Zur Bestätigung bitte <strong>LÖSCHEN</strong> eingeben</span>
-              <input
-                type="text"
-                value={confirmation}
-                onChange={e => setConfirmation(e.target.value)}
-                disabled={busy}
-                placeholder="LÖSCHEN"
-                autoComplete="off"
-                spellCheck={false}
-                aria-invalid={confirmation.length > 0 && !confirmationMatches}
-              />
-            </label>
-
             {error && <p className="settings-message error" role="alert">{error}</p>}
 
             <div className="modal-actions">
@@ -125,13 +107,13 @@ export default function DeleteAccountSection({ supabase, onDeleted }: Props) {
                 type="button"
                 className="primary-button danger"
                 onClick={handleConfirm}
-                disabled={busy || !confirmationMatches || !password}
+                disabled={busy || !password}
               >
                 {busy ? 'Wird gelöscht …' : 'Konto endgültig löschen'}
               </button>
             </div>
             <p className="modal-hint">
-              Der Button bleibt deaktiviert, bis Passwort und <code>LÖSCHEN</code> vorhanden sind.
+              Der Button bleibt deaktiviert, bis das aktuelle Passwort eingegeben ist.
             </p>
           </div>
         </div>

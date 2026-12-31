@@ -177,7 +177,7 @@ describe('Rechnungsübersicht', () => {
     expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
-  it('zeigt gesendete Rechnungen in der Liste als „Offen“ und in der Ansicht als „Gesendet“', async () => {
+  it('zeigt gesendete Rechnungen in der Liste als „Offen“; Status in der Ansicht ist ausgeblendet', async () => {
     const user = userEvent.setup()
     renderManager(db)
     await expectListLoaded()
@@ -190,7 +190,9 @@ describe('Rechnungsübersicht', () => {
 
     await user.click(screen.getByRole('link', { name: 'Rechnung RE-2026-0001 öffnen' }))
     expect(await screen.findByText('Musterstraße 1 / 12345 Musterstadt')).toBeInTheDocument()
-    expect(screen.getByText('Gesendet')).toBeInTheDocument()
+    // Keine Statusanzeige („Gesendet"/Badge) in der Rechnungsansicht.
+    expect(screen.queryByText('Gesendet')).toBeNull()
+    expect(screen.queryByText(/status-sent|invoice-paper-status/)).toBeNull()
   })
 
   it('1. + 2. Rechnungsnummer anklicken öffnet vollständige Ansicht mit Daten und Positionen', async () => {
@@ -397,7 +399,8 @@ describe('Dashboard: Rechnungsnummer öffnet die Rechnungsansicht', () => {
       expect(screen.queryByRole('button', { name: 'Änderungen speichern' })).toBeNull()
       expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toBeInTheDocument()
     })
-    expect(screen.getByText('Bezahlt')).toBeInTheDocument()
+    // Status wird nicht in der Ansicht angezeigt (Badge entfernt) – nur im Formular setzbar
+    expect(screen.queryByText('Bezahlt')).toBeNull()
     expect(screen.queryByText(/Zahlungsstatus ändern/)).toBeNull()
 
     // Zurück in die Liste; der neue Status ist auch dort sichtbar
@@ -578,6 +581,27 @@ describe('Rechnungsdetail: Firmenadresse', () => {
     expect(company).not.toBeNull()
     expect(within(company as HTMLElement).getByText('Berliner Tor 123')).toBeInTheDocument()
     expect(within(company as HTMLElement).getByText('10035 Berlin')).toBeInTheDocument()
+  })
+})
+
+describe('PDF: Ansprechpartner', () => {
+  it('zeigt den Ansprechpartner unter den Firmenangaben', async () => {
+    const text = await pdfText(makePdfData({ ...baseProfile, name: 'Jane Doe' }))
+
+    expect(text).toContain('Jane Doe')
+    // Zeile steht oberhalb der Kontaktzeile (vor Steuernummer/IBAN) - Reihenfolge per Textebene prüfen
+    const posContact = text.indexOf('Jane Doe')
+    const posEmail = text.indexOf('rechnung@muster.de')
+    expect(posContact).toBeGreaterThan(-1)
+    expect(posContact).toBeLessThan(posEmail)
+  })
+
+  it('blendet die Ansprechpartner-Zeile aus, wenn kein Name gesetzt ist', async () => {
+    const text = await pdfText(makePdfData({ ...baseProfile, name: '' }))
+
+    // Firmenname erscheint nur als Brand; keine zusätzliche Zeile unter der Adresse
+    const occurrences = text.split('Muster GmbH').length - 1
+    expect(occurrences).toBe(1)
   })
 })
 
@@ -1025,7 +1049,8 @@ describe('Rechnungsformular: Anordnung, Notizen und Rechnungsnummer', () => {
     fireEvent.submit(screen.getByRole('button', { name: 'Änderungen speichern' }).closest('form')!)
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Änderungen speichern' })).toBeNull())
-    expect(await screen.findByText('Bezahlt')).toBeInTheDocument()
+    // Status-Badge wird in der Ansicht nicht angezeigt; die gespeicherten Daten bleiben prüfbar
+    expect(screen.queryByText('Bezahlt')).toBeNull()
     expect(screen.getByText('15.3.2026')).toBeInTheDocument()
     expect(screen.getByText('Umsatzsteuer (7%)')).toBeInTheDocument()
     expect(screen.getByText('214,00 €')).toBeInTheDocument()
